@@ -1,11 +1,9 @@
 # App Store Connect: what to paste
 
-## Decide first: the "75 Hard" name
+## Names
 
-"75 HARD" is a registered US trademark of 44Seven Media, whose registration covers mobile
-apps for daily planning, and an app called "75 Hard" is already on the store. The app uses it as
-a tier name. The text below avoids it on purpose. Never put it in the app name, subtitle, keywords or
-screenshots.
+The tiers are **Ease**, **Steady** and **Strict**. "75 HARD" is a registered US trademark that covers
+mobile apps, so keep it out of the app name, subtitle, keywords, description and screenshots.
 
 ## Listing
 
@@ -19,8 +17,7 @@ screenshots.
 
 > Pick how strict you want your 75 days to be, then check them off one at a time.
 >
-> Each tier has its own rules. On the gentlest, a missed day is just a missed day. In the
-> middle, you get seven. On the strictest, you start over.
+> Ease: miss a day and carry on. Steady: you get seven misses. Strict: miss one and start over.
 >
 > PHOTOS THAT LINE UP
 > See your last photo faintly over the camera so you can match your pose. Front, side and

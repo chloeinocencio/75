@@ -137,7 +137,7 @@ struct TodayView: View {
                 .padding(.bottom, 24)
             }
             .themedBackground(glow: fraction, bloom: bloom)
-            .navigationTitle(challenge.mode.rawValue)
+            .navigationTitle(challenge.mode.name)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { showSettings = true } label: {
@@ -176,7 +176,7 @@ struct TodayView: View {
                 }
                 Button("Not yet", role: .cancel) {}
             } message: {
-                Text("75 Hard requires starting over after a missed day. Your previous days and photos stay in your history.")
+                Text("Strict means starting over after a missed day. Your previous days and photos stay in your history.")
             }
             .confirmationDialog("Start a new challenge?", isPresented: $showNewChallengeConfirm, titleVisibility: .visible) {
                 Button("Start a new challenge") { archiveAndRestart() }
@@ -290,7 +290,7 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("A day was missed", systemImage: "exclamationmark.triangle.fill")
                 .font(.headline)
-            Text("75 Hard has no grace days — the rule is to restart at Day 1. Your history and photos are kept.")
+            Text("Strict has no grace days — the rule is to restart at Day 1. Your history and photos are kept.")
                 .font(.subheadline)
                 .opacity(0.8)
             Button("Restart at Day 1") { showResetConfirm = true }
@@ -306,7 +306,7 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Over the 7-miss allowance", systemImage: "heart.slash.fill")
                 .font(.headline)
-            Text("75 Medium finishes at 68 of 75 days. You can keep going for the habit — or start fresh.")
+            Text("Steady finishes at 68 of 75 days. You can keep going for the habit — or start fresh.")
                 .font(.subheadline)
                 .opacity(0.8)
             Button("Start fresh") { showNewChallengeConfirm = true }
@@ -350,7 +350,7 @@ struct TodayView: View {
     private var finishCard: some View {
         let completed = challenge.outcome == .completed
         return VStack(alignment: .leading, spacing: 12) {
-            Text(completed ? "\(challenge.mode.rawValue) complete" : "\(challenge.mode.rawValue) is over")
+            Text(completed ? "\(challenge.mode.name) complete" : "\(challenge.mode.name) is over")
                 .font(.title2.weight(.heavy))
                 .foregroundStyle(Theme.limeInk)
             Text(completed
@@ -392,7 +392,7 @@ struct TodayView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                 Text(isMilestone
-                     ? "\(challenge.mode.rawValue) asks for a photo on Day 1 and Day \(challenge.totalDays)."
+                     ? "\(challenge.mode.name) asks for a photo on Day 1 and Day \(challenge.totalDays)."
                      : "Optional today — a weekly shot makes your before & after much better.")
                     .font(.caption)
                     .foregroundStyle(Theme.dim)
@@ -426,7 +426,7 @@ struct TodayView: View {
             .disabled(locked)
             Text(locked
                  ? "You've used your rest day this week. The next one opens on Day \(nextRestDay(after: day))."
-                 : "75 Soft allows one active-recovery day a week in place of the workout. Everything else still counts.")
+                 : "Ease allows one active-recovery day a week in place of the workout. Everything else still counts.")
                 .font(.caption)
                 .foregroundStyle(Theme.dim)
         }

@@ -56,7 +56,7 @@ final class Challenge {
     }
 
     var mode: ChallengeMode {
-        get { ChallengeMode(rawValue: modeRaw) ?? .soft }
+        get { ChallengeMode(stored: modeRaw) ?? .soft }
         set { modeRaw = newValue.rawValue }
     }
 

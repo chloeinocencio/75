@@ -64,7 +64,7 @@ struct SettingsView: View {
 
     private var challengeSection: some View {
         Section("Challenge") {
-            LabeledContent("Tier", value: challenge.mode.rawValue)
+            LabeledContent("Tier", value: challenge.mode.name)
             LabeledContent("Started", value: challenge.startDate.formatted(date: .abbreviated, time: .omitted))
             if challenge.attemptNumber > 1 {
                 LabeledContent("Attempt", value: "\(challenge.attemptNumber)")
@@ -157,7 +157,7 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
             }
             DisclosureGroup("Where the rules come from") {
-                Text("75 Hard follows the published program at andyfrisella.com. 75 Soft and 75 Medium are community variants with no single owner; 75 uses the most widely published versions. This app is independent: it isn't affiliated with, sponsored by or endorsed by the creators of 75 Hard.")
+                Text("The three tiers are based on widely shared 75-day challenges, from forgiving to all-or-nothing. 75 is an independent app and isn't affiliated with or endorsed by any of their creators.")
                     .font(.footnote)
                     .foregroundStyle(Theme.dim)
                     .padding(.vertical, 4)

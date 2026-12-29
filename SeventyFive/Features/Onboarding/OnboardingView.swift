@@ -33,7 +33,7 @@ struct OnboardingView: View {
                 Button {
                     startChallenge()
                 } label: {
-                    Text("Start \(selectedMode.rawValue)")
+                    Text("Start \(selectedMode.name)")
                 }
                 .buttonStyle(LimeButtonStyle())
                 .disabled(!canStart)
@@ -123,7 +123,7 @@ struct OnboardingView: View {
                     let liters = WaterGoal.halfBodyWeightInOunces.resolvedLiters(bodyWeightPounds: pounds)
                     Text("Your water goal: \(WaterUnit.localeDefault.format(liters: liters)) a day — half your body weight in ounces.")
                 } else {
-                    Text("75 Medium scales your water goal to half your body weight in ounces. It stays on this iPhone.")
+                    Text("Steady scales your water goal to half your body weight in ounces. It stays on this iPhone.")
                 }
             }
             .font(.caption)
@@ -167,7 +167,7 @@ struct OnboardingView: View {
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(mode.rawValue)
+                    Text(mode.name)
                         .font(.headline)
                         .foregroundStyle(Theme.ink)
                     Spacer()

@@ -350,7 +350,7 @@ final class SocialService: ObservableObject {
             id: record.recordID.recordName,
             displayName: name,
             isSharing: sharing,
-            tier: ChallengeMode(rawValue: tierRaw ?? "")?.rawValue,
+            tier: ChallengeMode(stored: tierRaw ?? "")?.name,
             day: sharing ? Sanitize.int(record.object(forKey: "day"), in: 0...total) : 0,
             totalDays: total,
             streak: sharing ? Sanitize.int(record.object(forKey: "streak"), in: 0...total) : 0,

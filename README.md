@@ -31,6 +31,10 @@ isn't available.
 
 ## The three tiers
 
+In the app these are called **Ease**, **Steady** and **Strict**. "75 HARD" is a registered
+trademark that covers mobile apps, so that name must not appear anywhere a user or App Review
+can see. Code and this document use the original names to refer to the rules.
+
 The tiers differ in more than difficulty — they have genuinely different rules,
 different units, and different failure semantics. Both builds model all three
 rather than treating them as one checklist with a strictness dial.

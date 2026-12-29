@@ -9,9 +9,29 @@ import Foundation
 ///   Because the softer tiers are not owned by anyone, per-user goal overrides are a
 ///   reasonable future addition.
 enum ChallengeMode: String, Codable, CaseIterable, Identifiable {
-    case soft = "75 Soft"
-    case medium = "75 Medium"
-    case hard = "75 Hard"
+    // Raw values are storage keys, never shown. Use `name` on screen.
+    case soft = "ease"
+    case medium = "steady"
+    case hard = "strict"
+
+    /// What people see. "75 Hard" is someone else's trademark, so it isn't used in the app.
+    var name: String {
+        switch self {
+        case .soft: return "Ease"
+        case .medium: return "Steady"
+        case .hard: return "Strict"
+        }
+    }
+
+    /// Reads a stored tier, including challenges started before the tiers were renamed.
+    init?(stored: String) {
+        switch stored {
+        case "75 Soft": self = .soft
+        case "75 Medium": self = .medium
+        case "75 Hard": self = .hard
+        default: self.init(rawValue: stored)
+        }
+    }
 
     var id: String { rawValue }
 

@@ -69,7 +69,7 @@ enum ReminderService {
         switch mode {
         case .soft: return "Your checklist is still open. A few minutes now keeps the habit going."
         case .medium: return "Your checklist is still open — every finished day protects your misses budget."
-        case .hard: return "Your checklist is still open. 75 Hard restarts on a missed task."
+        case .hard: return "Your checklist is still open. Strict restarts on a missed task."
         }
     }
 }

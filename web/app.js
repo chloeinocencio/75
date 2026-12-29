@@ -12,7 +12,7 @@ const LB_PER_KG = 2.20462;
 
 const TIERS = {
   soft: {
-    name: "75 Soft",
+    name: "Ease",
     tagline: "Forgiving. Miss a day and you carry on from where you left off.",
     rules: ["45 min workout", "1 rest day a week", "3 L water", "10 pages"],
     photoCadence: "milestone",
@@ -26,7 +26,7 @@ const TIERS = {
     ]
   },
   medium: {
-    name: "75 Medium",
+    name: "Steady",
     tagline: "Structure with an allowance — finish by completing 68 of the 75 days.",
     rules: ["45 min workout", "90/10 diet", "No alcohol", "10 min reading", "5 min meditation"],
     photoCadence: "milestone",
@@ -42,7 +42,7 @@ const TIERS = {
     ]
   },
   hard: {
-    name: "75 Hard",
+    name: "Strict",
     tagline: "No grace days. Miss anything and the challenge restarts at Day 1.",
     rules: ["2 × 45 min, 1 outdoors", "Strict diet", "No alcohol", "1 gallon water", "Daily photo"],
     photoCadence: "daily",
@@ -642,7 +642,7 @@ function viewToday() {
   if (t.failure.kind === "restart" && missedDays() > 0) {
     h += `<div class="notice">
         <h4>A day went unfinished</h4>
-        <p>75 Hard has no grace days — the rule is to start again at Day 1. Your photos and
+        <p>Strict has no grace days — the rule is to start again at Day 1. Your photos and
            previous days are kept.</p>
         <button class="btn btn-warn btn-sm" data-act="restart">Restart at Day 1</button>
       </div>`;
@@ -700,7 +700,7 @@ function viewToday() {
           <span class="row-label">Weekly rest day</span>
           <button class="switch" role="switch" aria-checked="${!!rec.rest}" aria-label="Weekly rest day" data-act="rest"></button>
         </div>
-        <p class="fine">75 Soft allows one active-recovery day a week in place of the workout.
+        <p class="fine">Ease allows one active-recovery day a week in place of the workout.
            Everything else on the list still counts.</p>
       </div>`;
   }

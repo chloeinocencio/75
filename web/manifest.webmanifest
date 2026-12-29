@@ -1,7 +1,7 @@
 {
   "name": "75",
   "short_name": "75",
-  "description": "Track the 75 Soft, 75 Medium or 75 Hard challenge, with progress photos.",
+  "description": "Track a 75-day challenge at your own level, with progress photos.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
