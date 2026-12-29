@@ -145,7 +145,7 @@ button { cursor: pointer; }
 
 .tabbar {
   flex: none; position: sticky; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(3, 1fr);
   background: var(--surface); border-top: 1px solid var(--line);
   padding: 8px 4px calc(var(--safe-b) + 10px);
 }
