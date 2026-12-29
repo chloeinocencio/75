@@ -221,7 +221,9 @@ struct BeforeAfterCompareView: View {
         }
     }
 
-    private static func composite(beforeName: String, afterName: String, beforeLabel: String, afterLabel: String) -> UIImage? {
+    /// `nonisolated`: `View` is main-actor isolated in current SDKs, which would make this
+    /// uncallable from the detached task above.
+    nonisolated private static func composite(beforeName: String, afterName: String, beforeLabel: String, afterLabel: String) -> UIImage? {
         guard let before = ImageCache.shared.image(fileName: beforeName, maxPixelSize: 1600),
               let after = ImageCache.shared.image(fileName: afterName, maxPixelSize: 1600) else { return nil }
         let panel = CGSize(width: 900, height: 1200)
@@ -253,7 +255,7 @@ struct BeforeAfterCompareView: View {
         }
     }
 
-    private static func aspectFill(_ size: CGSize, in rect: CGRect) -> CGRect {
+    nonisolated private static func aspectFill(_ size: CGSize, in rect: CGRect) -> CGRect {
         let scale = max(rect.width / size.width, rect.height / size.height)
         let w = size.width * scale, h = size.height * scale
         return CGRect(x: rect.midX - w / 2, y: rect.midY - h / 2, width: w, height: h)

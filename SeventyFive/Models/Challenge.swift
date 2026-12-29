@@ -130,7 +130,7 @@ final class Challenge {
         let upper = min(lastDay, totalDays)
         guard upper >= 1 else { return 0 }
         return (1...upper).filter { dayNumber in
-            guard let entry = entry(forDay: dayNumber) else { return true }
+            guard let entry = self.entry(forDay: dayNumber) else { return true }
             return !entry.isFullyComplete
         }.count
     }
@@ -195,7 +195,7 @@ final class Challenge {
     func status(ofDay dayNumber: Int) -> DayStatus {
         let today = currentDayNumber
         if dayNumber > today { return .future }
-        let entry = entry(forDay: dayNumber)
+        let entry = self.entry(forDay: dayNumber)
         if entry?.isFullyComplete == true { return .complete }
         if dayNumber == today && !isPastFinalDay { return .today(entry?.completionFraction ?? 0) }
         if dayNumber == yesterdayDayNumber { return .open(entry?.completionFraction ?? 0) }

@@ -9,7 +9,8 @@
 	<array/>
 	<!--
 	  Data that leaves the device. Only when the user turns on Friends: a display name, an
-	  app-scoped iCloud user ID, and a daily progress snapshot (day, streak, completion),
+	  app-scoped iCloud user ID, who they've added (Apple files a social graph under Contacts;
+	  the address book is never read), and a daily progress snapshot (day, streak, completion),
 	  stored in the app's CloudKit public database. Progress photos never leave the device.
 	  Keep App Store Connect's privacy "nutrition label" in step with this list.
 	-->
@@ -30,6 +31,18 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeContacts</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

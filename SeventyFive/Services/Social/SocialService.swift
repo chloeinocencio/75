@@ -123,7 +123,7 @@ final class SocialService: ObservableObject {
             let record = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: recordName))
             record["displayName"] = name as CKRecordValue
             record["inviteCode"] = code as CKRecordValue
-            record["isSharing"] = (self.isSharing ? 1 : 0) as CKRecordValue
+            record["isSharing"] = NSNumber(value: self.isSharing)
             record["updatedAt"] = Date() as CKRecordValue
             try await self.upsert(record)
 
@@ -141,7 +141,7 @@ final class SocialService: ObservableObject {
         guard let profile else { return }
         _ = await perform {
             let record = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: profile.recordName))
-            record["isSharing"] = (on ? 1 : 0) as CKRecordValue
+            record["isSharing"] = NSNumber(value: on)
             if !on { self.zeroProgress(record) }
             record["updatedAt"] = Date() as CKRecordValue
             try await self.upsert(record)
@@ -159,7 +159,7 @@ final class SocialService: ObservableObject {
         record["totalDays"] = snapshot.totalDays as CKRecordValue
         record["streak"] = snapshot.streak as CKRecordValue
         record["todayFraction"] = snapshot.todayFraction as CKRecordValue
-        record["isSharing"] = 1 as CKRecordValue
+        record["isSharing"] = NSNumber(value: true)
         record["updatedAt"] = Date() as CKRecordValue
         do {
             try await upsert(record)
@@ -174,8 +174,9 @@ final class SocialService: ObservableObject {
         guard let profile else { return true }
         return await perform {
             let mine = try await self.connectionRecordNames(field: "from", equals: profile.recordName)
-            let ids = [CKRecord.ID(recordName: profile.recordName)] + mine.map { CKRecord.ID(recordName: $0) }
-            _ = try await self.db.modifyRecords(saving: [], deleting: ids)
+            // Connections first, profile last: if this fails halfway the profile is still
+            // here, so the user can simply try again.
+            try await self.deleteRecords(mine + [profile.recordName])
             self.profile = nil
             self.friends = []
             self.incoming = []
@@ -228,8 +229,7 @@ final class SocialService: ObservableObject {
     func remove(_ person: FriendSnapshot) async {
         guard let profile else { return }
         _ = await perform {
-            let id = CKRecord.ID(recordName: Self.connectionName(from: profile.recordName, to: person.id))
-            _ = try await self.db.modifyRecords(saving: [], deleting: [id])
+            try await self.deleteRecords([Self.connectionName(from: profile.recordName, to: person.id)])
             try await self.reloadConnections()
         }
     }
@@ -263,16 +263,35 @@ final class SocialService: ObservableObject {
         try await upsert(record)
     }
 
+    /// True when `record` was created by the person its `from` field names.
+    ///
+    /// Anyone can create a record with any contents in the public database, so without this
+    /// someone could write "X added you" on X's behalf. The creator is stamped by CloudKit
+    /// and can't be faked.
+    private static func isGenuine(_ record: CKRecord) -> Bool {
+        guard let from = record["from"] as? String,
+              let creator = record.creatorUserRecordID?.recordName else { return false }
+        // CloudKit reports the signed-in user's own records under a placeholder name.
+        return creator == CKCurrentUserDefaultName || "p_" + creator == from
+    }
+
     private func connectionRecordNames(field: String, equals value: String) async throws -> [String] {
         let query = CKQuery(recordType: "Connection", predicate: NSPredicate(format: "%K == %@", field, value))
         var names: [String] = []
-        var (results, cursor) = try await db.records(matching: query, desiredKeys: [], resultsLimit: CKQueryOperation.maximumResults)
-        names += results.map(\.0.recordName)
+        var (results, cursor) = try await db.records(matching: query, desiredKeys: ["from"], resultsLimit: CKQueryOperation.maximumResults)
+        names += Self.genuineNames(in: results)
         while let next = cursor {
-            (results, cursor) = try await db.records(continuingMatchFrom: next, desiredKeys: [], resultsLimit: CKQueryOperation.maximumResults)
-            names += results.map(\.0.recordName)
+            (results, cursor) = try await db.records(continuingMatchFrom: next, desiredKeys: ["from"], resultsLimit: CKQueryOperation.maximumResults)
+            names += Self.genuineNames(in: results)
         }
         return names
+    }
+
+    private static func genuineNames(in results: [(CKRecord.ID, Result<CKRecord, Error>)]) -> [String] {
+        results.compactMap { id, result in
+            guard case .success(let record) = result, isGenuine(record) else { return nil }
+            return id.recordName
+        }
     }
 
     private func reloadConnections() async throws {
@@ -322,8 +341,8 @@ final class SocialService: ObservableObject {
 
     /// Decodes a Profile written by someone else's device. Every field is clamped.
     private static func snapshot(from record: CKRecord) -> FriendSnapshot {
-        let total = Sanitize.int(record["totalDays"], in: 1...365)
-        let sharing = Sanitize.int(record["isSharing"], in: 0...1) == 1
+        let total = Sanitize.int(record.object(forKey: "totalDays"), in: 1...365)
+        let sharing = Sanitize.int(record.object(forKey: "isSharing"), in: 0...1) == 1
         let rawName = Sanitize.displayName(record["displayName"] as? String ?? "")
         let name = rawName.isEmpty || !Sanitize.isAllowedName(rawName) ? "75 friend" : rawName
         let tierRaw = record["tier"] as? String
@@ -332,10 +351,10 @@ final class SocialService: ObservableObject {
             displayName: name,
             isSharing: sharing,
             tier: ChallengeMode(rawValue: tierRaw ?? "")?.rawValue,
-            day: sharing ? Sanitize.int(record["day"], in: 0...total) : 0,
+            day: sharing ? Sanitize.int(record.object(forKey: "day"), in: 0...total) : 0,
             totalDays: total,
-            streak: sharing ? Sanitize.int(record["streak"], in: 0...total) : 0,
-            todayFraction: sharing ? Sanitize.fraction(record["todayFraction"]) : 0,
+            streak: sharing ? Sanitize.int(record.object(forKey: "streak"), in: 0...total) : 0,
+            todayFraction: sharing ? Sanitize.fraction(record.object(forKey: "todayFraction")) : 0,
             updatedAt: record["updatedAt"] as? Date
         )
     }
@@ -353,6 +372,22 @@ final class SocialService: ObservableObject {
         let (saveResults, _) = try await db.modifyRecords(saving: [record], deleting: [], savePolicy: .changedKeys, atomically: false)
         for (_, result) in saveResults {
             if case .failure(let error) = result { throw error }
+        }
+    }
+
+    /// Deletes records and throws if any of them survived. `modifyRecords` reports failures
+    /// per record instead of throwing, so ignoring its result would tell someone their
+    /// profile was deleted when it wasn't.
+    private func deleteRecords(_ names: [String]) async throws {
+        // CloudKit caps a single operation at 400 records.
+        for start in stride(from: 0, to: names.count, by: 200) {
+            let ids = names[start..<min(start + 200, names.count)].map { CKRecord.ID(recordName: $0) }
+            let (_, deleteResults) = try await db.modifyRecords(saving: [], deleting: ids, savePolicy: .changedKeys, atomically: false)
+            for (_, result) in deleteResults {
+                guard case .failure(let error) = result else { continue }
+                if let ck = error as? CKError, ck.code == .unknownItem { continue }   // already gone
+                throw error
+            }
         }
     }
 

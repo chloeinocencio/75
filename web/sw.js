@@ -1,7 +1,7 @@
 /* Offline shell for 75. Bump CACHE on every deploy so clients pick up new files. */
 "use strict";
 
-const CACHE = "75-v2";
+const CACHE = "75-v3";
 const SHELL = [
   "./", "./index.html", "./app.css", "./app.js",
   "./manifest.webmanifest",
@@ -27,6 +27,10 @@ self.addEventListener("fetch", (e) => {
   // Navigations go to the network first so a deploy is picked up straight away, and fall
   // back to the cached shell when offline.
   if (req.mode === "navigate") {
+    // The privacy and support pages are separate documents. Caching them as the shell would
+    // make the app open to the privacy policy next time it's offline.
+    const page = new URL(req.url).pathname;
+    if (page.endsWith(".html") && !page.endsWith("/index.html")) return;
     e.respondWith(
       fetch(req)
         .then((res) => {

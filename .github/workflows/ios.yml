@@ -1,0 +1,51 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main, app-store-readiness]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build Release for a device (what Archive compiles)
+        run: >
+          set -o pipefail;
+          xcodebuild build -project SeventyFive.xcodeproj -scheme SeventyFive
+          -configuration Release -destination 'generic/platform=iOS'
+          CODE_SIGNING_ALLOWED=NO 2>&1 | tee device.log | grep -E 'error:|warning:|BUILD' || (tail -50 device.log; exit 1)
+      - name: Build for the Simulator
+        run: >
+          set -o pipefail;
+          xcodebuild build -project SeventyFive.xcodeproj -scheme SeventyFive
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath dd
+          CODE_SIGNING_ALLOWED=NO 2>&1 | tee sim.log | grep -E 'error:|BUILD' || (tail -50 sim.log; exit 1)
+      - name: Launch and take a screenshot
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/SeventyFive.app
+          xcrun simctl launch "$UDID" com.chloeinocencio.seventyfive
+          sleep 8
+          xcrun simctl io "$UDID" screenshot launch.png
+          # Fails if the app has crashed since launch.
+          xcrun simctl spawn "$UDID" launchctl list | grep com.chloeinocencio.seventyfive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-output
+          path: |
+            launch.png
+            device.log
+            sim.log
+          if-no-files-found: ignore

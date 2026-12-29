@@ -13,8 +13,11 @@ enum SupportInfo {
     /// Shown in Settings and used for "Report". Change before release if you want a
     /// dedicated support inbox.
     static let email = "chloeinocencio.contact@gmail.com"
-    /// Served by the web build (web/privacy.html). Update once the Replit deploy URL is final.
-    static let privacyPolicyURL = URL(string: "https://seventyfive.replit.app/privacy.html")!
+    /// Where the web build is deployed. Must be live before submitting: App Review opens the
+    /// privacy and support links. Change this one line if the deploy URL differs.
+    static let website = "https://seventyfive.replit.app"
+    static let privacyPolicyURL = URL(string: website + "/privacy.html")!
+    static let supportURL = URL(string: website + "/support.html")!
 }
 
 enum WaterUnit: String, CaseIterable, Identifiable {

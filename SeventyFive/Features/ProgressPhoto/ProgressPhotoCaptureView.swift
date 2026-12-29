@@ -85,6 +85,7 @@ struct ProgressPhotoCaptureView: View {
                 image: captured.image,
                 pose: pose,
                 isSaving: isSaving,
+                saveError: $saveError,
                 onRetake: { review = nil },
                 onUse: { saveCapturedPhoto(captured.image) }
             )
@@ -105,7 +106,9 @@ struct ProgressPhotoCaptureView: View {
             }
         }
         .alert("Couldn't save photo", isPresented: Binding(
-            get: { saveError != nil },
+            // While the review screen is up it shows the error itself; an alert on this view
+            // would be stuck behind it.
+            get: { saveError != nil && review == nil },
             set: { if !$0 { saveError = nil } }
         )) {
             Button("OK", role: .cancel) {}
@@ -348,6 +351,7 @@ private struct PhotoReviewView: View {
     let image: UIImage
     let pose: PhotoPose
     let isSaving: Bool
+    @Binding var saveError: String?
     let onRetake: () -> Void
     let onUse: () -> Void
 
@@ -381,6 +385,14 @@ private struct PhotoReviewView: View {
                 .padding(.horizontal, 24)
                 .padding(.bottom, 40)
             }
+        }
+        .alert("Couldn't save photo", isPresented: Binding(
+            get: { saveError != nil },
+            set: { if !$0 { saveError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveError ?? "")
         }
     }
 }

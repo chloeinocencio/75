@@ -112,7 +112,8 @@ device-local list and the copy says so plainly.
 - Shared: display name, tier, day, streak, today's %. Never photos, notes or weight.
 - Block (hides future requests), Report (emails support), and Delete my Friends
   profile (removes the profile and every connection the user created) are in the app.
-- Anything fetched from CloudKit is treated as untrusted and clamped/sanitised.
+- Anything fetched from CloudKit is treated as untrusted and clamped/sanitised, and a
+  connection only counts if CloudKit says the person it names created it.
 - CloudKit is Apple-hosted and scales with no server bills on our side.
 
 Privacy policy: `web/privacy.html` (served by the web deploy — use its URL in App
@@ -133,7 +134,8 @@ the app open past midnight rolls over correctly.
 ## Building the iOS app
 
 Swift source plus an [XcodeGen](https://github.com/yonaskolb/XcodeGen) manifest, rather
-than a checked-in `.xcodeproj` (those don't diff or merge well). On a Mac with Xcode 15+:
+than a checked-in `.xcodeproj` (those don't diff or merge well). On a Mac with Xcode 26+
+(Apple rejects uploads built with anything older):
 
 ```sh
 brew install xcodegen   # one-time
@@ -158,13 +160,28 @@ Run on a real device to test the camera and Face ID.
    `recordName` on both types.
 4. Before submitting: Schema → **Deploy Schema Changes** to Production.
 
+### Automated build
+
+`.github/workflows/ios.yml` compiles the app on a GitHub Mac on every push, launches it in
+the Simulator and saves a screenshot. It doesn't sign or upload anything.
+
+### Test on two real iPhones before submitting
+
+- [ ] Friends: add, accept, see progress, remove, block, delete profile. Two iCloud accounts.
+- [ ] App lock: lock with the camera, a photo and Settings open; none may show through, in
+      the app or in the app switcher
+- [ ] Camera: capture, flip, ghost overlay and align mode, all three poses
+
 ### App Store checklist
+
+Listing text, privacy answers and review notes: `APP_STORE.md`.
+
 
 - [ ] Team set, bundle ID `com.chloeinocencio.seventyfive` registered, iCloud container created
 - [ ] CloudKit schema + indexes deployed to Production
-- [ ] Web build deployed so `privacy.html` has a public URL; update `SupportInfo.privacyPolicyURL`
+- [ ] Web build deployed so `privacy.html` and `support.html` are public; set `SupportInfo.website`
 - [ ] App Store Connect privacy label matches `PrivacyInfo.xcprivacy`: Name, User ID,
-      Fitness — linked to user, not used for tracking, App Functionality only
+      Contacts (the friends list), Fitness — linked to user, not used for tracking, App Functionality only
 - [ ] Support URL + support email (`SupportInfo.email`)
 - [ ] Age rating questionnaire (user-generated content: display names only, with block/report)
 - [ ] Screenshots: 6.9" and 6.5" iPhone
@@ -181,6 +198,7 @@ web/
   app.js               Rules, storage, screens, camera, validated backup import
   server.js            Hardened static file server
   privacy.html         Privacy policy (App Store needs a URL)
+  support.html         Support page (App Store needs a URL)
 project.yml            XcodeGen manifest (target, Info.plist, entitlements)
 SeventyFive/
   App/                 Entry point, tabs, privacy shield + app lock

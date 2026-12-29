@@ -24,6 +24,11 @@ targets:
       path: SeventyFive/Info.plist
       properties:
         CFBundleDisplayName: "75"
+        # XcodeGen writes a literal 1.0 / 1 here unless told otherwise, so bumping the build
+        # number below would have no effect and the second upload would be rejected.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:

@@ -157,12 +157,13 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
             }
             DisclosureGroup("Where the rules come from") {
-                Text("75 Hard follows the published program at andyfrisella.com. 75 Soft and 75 Medium are community variants with no single owner; 75 uses the most widely published versions.")
+                Text("75 Hard follows the published program at andyfrisella.com. 75 Soft and 75 Medium are community variants with no single owner; 75 uses the most widely published versions. This app is independent: it isn't affiliated with, sponsored by or endorsed by the creators of 75 Hard.")
                     .font(.footnote)
                     .foregroundStyle(Theme.dim)
                     .padding(.vertical, 4)
             }
             Button("Privacy policy") { openURL(SupportInfo.privacyPolicyURL) }
+            Button("Help & support") { openURL(SupportInfo.supportURL) }
             Button("Contact support") {
                 if let url = URL(string: "mailto:\(SupportInfo.email)?subject=75%20support") { openURL(url) }
             }
@@ -238,18 +239,27 @@ struct SettingsView: View {
             challenge.isArchived = true
             try? modelContext.save()
             dismiss()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { eraseEverything() }
+            // Held here because the environment isn't guaranteed once this view is gone.
+            let context = modelContext
+            let lock = appLock
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.6))
+                Self.eraseEverything(context: context, appLock: lock)
+            }
         case .deleteProfile:
             Task { _ = await social.deleteProfile() }
         }
     }
 
-    private func eraseEverything() {
+    @MainActor
+    private static func eraseEverything(context: ModelContext, appLock: AppLock) {
         ReminderService.cancelAll()
-        try? modelContext.delete(model: ProgressPhoto.self)
-        try? modelContext.delete(model: DailyEntry.self)
-        try? modelContext.delete(model: Challenge.self)
-        try? modelContext.save()
+        // Object by object, so the cascades run. A batch delete can fail outright on models
+        // with relationships, which would leave "erased" data behind.
+        for challenge in (try? context.fetch(FetchDescriptor<Challenge>())) ?? [] { context.delete(challenge) }
+        for entry in (try? context.fetch(FetchDescriptor<DailyEntry>())) ?? [] { context.delete(entry) }
+        for photo in (try? context.fetch(FetchDescriptor<ProgressPhoto>())) ?? [] { context.delete(photo) }
+        try? context.save()
         PhotoStorageService.deleteAll()
         for key in [PrefKey.remindersEnabled, PrefKey.reminderMinutes, PrefKey.waterUnit, PrefKey.acceptedHealthNote] {
             UserDefaults.standard.removeObject(forKey: key)

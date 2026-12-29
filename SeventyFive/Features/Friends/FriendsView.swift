@@ -417,6 +417,10 @@ private struct ProfileSetupCard: View {
             }
             .buttonStyle(LimeButtonStyle())
             .disabled(Sanitize.displayName(name).isEmpty || social.isBusy)
+
+            Text("By turning on Friends you agree not to use an offensive name or harass anyone. You can block or report anyone who does.")
+                .font(.caption)
+                .foregroundStyle(Theme.dim)
         }
         .card(padding: 18)
         .padding(.top, 8)

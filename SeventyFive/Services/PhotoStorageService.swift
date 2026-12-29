@@ -40,13 +40,13 @@ enum PhotoStorageService {
             throw PhotoStorageError.encodingFailed
         }
         let fileName = "day\(dayNumber)-\(pose.rawValue.lowercased())-\(UUID().uuidString).jpg"
-        guard let url = url(for: fileName) else { throw PhotoStorageError.encodingFailed }
+        guard let url = Self.url(for: fileName) else { throw PhotoStorageError.encodingFailed }
         try data.write(to: url, options: [.atomic, .completeFileProtection])
         return fileName
     }
 
     static func delete(fileName: String) {
-        guard let url = url(for: fileName) else { return }
+        guard let url = Self.url(for: fileName) else { return }
         try? FileManager.default.removeItem(at: url)
         ImageCache.shared.evict(fileName: fileName)
     }
