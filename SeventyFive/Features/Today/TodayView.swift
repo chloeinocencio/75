@@ -426,7 +426,7 @@ struct TodayView: View {
             .disabled(locked)
             Text(locked
                  ? "You've used your rest day this week. The next one opens on Day \(nextRestDay(after: day))."
-                 : "Ease allows one active-recovery day a week in place of the workout. Everything else still counts.")
+                 : "Easy allows one active-recovery day a week in place of the workout. Everything else still counts.")
                 .font(.caption)
                 .foregroundStyle(Theme.dim)
         }

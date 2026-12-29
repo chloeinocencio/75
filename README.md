@@ -31,7 +31,7 @@ isn't available.
 
 ## The three tiers
 
-In the app these are called **Ease**, **Steady** and **Strict**. "75 HARD" is a registered
+In the app these are called **Easy**, **Steady** and **Strict**. "75 HARD" is a registered
 trademark that covers mobile apps, so that name must not appear anywhere a user or App Review
 can see. Code and this document use the original names to refer to the rules.
 

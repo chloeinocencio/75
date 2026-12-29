@@ -12,7 +12,7 @@ const LB_PER_KG = 2.20462;
 
 const TIERS = {
   soft: {
-    name: "Ease",
+    name: "Easy",
     tagline: "Forgiving. Miss a day and you carry on from where you left off.",
     rules: ["45 min workout", "1 rest day a week", "3 L water", "10 pages"],
     photoCadence: "milestone",
@@ -700,7 +700,7 @@ function viewToday() {
           <span class="row-label">Weekly rest day</span>
           <button class="switch" role="switch" aria-checked="${!!rec.rest}" aria-label="Weekly rest day" data-act="rest"></button>
         </div>
-        <p class="fine">Ease allows one active-recovery day a week in place of the workout.
+        <p class="fine">Easy allows one active-recovery day a week in place of the workout.
            Everything else on the list still counts.</p>
       </div>`;
   }

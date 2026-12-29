@@ -10,14 +10,14 @@ import Foundation
 ///   reasonable future addition.
 enum ChallengeMode: String, Codable, CaseIterable, Identifiable {
     // Raw values are storage keys, never shown. Use `name` on screen.
-    case soft = "ease"
+    case soft = "easy"
     case medium = "steady"
     case hard = "strict"
 
     /// What people see. "75 Hard" is someone else's trademark, so it isn't used in the app.
     var name: String {
         switch self {
-        case .soft: return "Ease"
+        case .soft: return "Easy"
         case .medium: return "Steady"
         case .hard: return "Strict"
         }

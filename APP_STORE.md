@@ -2,7 +2,7 @@
 
 ## Names
 
-The tiers are **Ease**, **Steady** and **Strict**. "75 HARD" is a registered US trademark that covers
+The tiers are **Easy**, **Steady** and **Strict**. "75 HARD" is a registered US trademark that covers
 mobile apps, so keep it out of the app name, subtitle, keywords, description and screenshots.
 
 ## Listing
@@ -17,7 +17,7 @@ mobile apps, so keep it out of the app name, subtitle, keywords, description and
 
 > Pick how strict you want your 75 days to be, then check them off one at a time.
 >
-> Ease: miss a day and carry on. Steady: you get seven misses. Strict: miss one and start over.
+> Easy: miss a day and carry on. Steady: you get seven misses. Strict: miss one and start over.
 >
 > PHOTOS THAT LINE UP
 > See your last photo faintly over the camera so you can match your pose. Front, side and
