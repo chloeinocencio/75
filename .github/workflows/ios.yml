@@ -29,28 +29,31 @@ jobs:
           xcodebuild build -project SeventyFive.xcodeproj -scheme SeventyFive
           -configuration Release -destination 'generic/platform=iOS'
           CODE_SIGNING_ALLOWED=NO 2>&1 | tee device.log | grep -E 'error:|warning:|BUILD' || (tail -50 device.log; exit 1)
-      - name: Build for the Simulator
-        run: >
-          set -o pipefail;
-          xcodebuild build -project SeventyFive.xcodeproj -scheme SeventyFive
-          -destination 'generic/platform=iOS Simulator' -derivedDataPath dd
-          CODE_SIGNING_ALLOWED=NO 2>&1 | tee sim.log | grep -E 'error:|BUILD' || (tail -50 sim.log; exit 1)
-      - name: Launch and take a screenshot
+      - name: Test in the Simulator
         run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID"
-          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/SeventyFive.app
-          xcrun simctl launch "$UDID" com.chloeinocencio.seventyfive
-          sleep 8
-          xcrun simctl io "$UDID" screenshot launch.png
-          # Fails if the app has crashed since launch.
-          xcrun simctl spawn "$UDID" launchctl list | grep com.chloeinocencio.seventyfive
+          xcodebuild test -project SeventyFive.xcodeproj -scheme SeventyFive \
+            -destination "id=$UDID" -resultBundlePath tests.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee sim.log | grep -E "error:|Test Case.*(passed|failed)|TEST " || (tail -60 sim.log; exit 1)
+      - name: Export screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path tests.xcresult --output-path shots || true
+          # Small copies go in the log too, so they can be viewed without downloading.
+          for f in shots/*.png; do
+            [ -e "$f" ] || continue
+            n=$(jq -r --arg f "$(basename "$f")" '[.[].attachments[] | select(.exportedFileName == $f) | .suggestedHumanReadableName][0]' shots/manifest.json)
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out small.jpg >/dev/null
+            echo "IMG-START $n"; base64 -b 4000 -i small.jpg; echo "IMG-END"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: build-output
           path: |
-            launch.png
+            shots
             device.log
             sim.log
           if-no-files-found: ignore

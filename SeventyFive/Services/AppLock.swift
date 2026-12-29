@@ -40,18 +40,18 @@ final class AppLock: ObservableObject {
         guard isLocked, !isAuthenticating else { return }
         isAuthenticating = true
         defer { isAuthenticating = false }
-        let context = LAContext()
-        let ok = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock your progress")) ?? false
-        if ok { isLocked = false }
+        if await Self.authenticate(reason: "Unlock your progress") { isLocked = false }
+    }
+
+    private static func authenticate(reason: String) async -> Bool {
+        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 
     /// Turning the lock on requires proving you can unlock, so nobody enables a lock they
     /// can't open.
     func setEnabled(_ enabled: Bool) async -> Bool {
         if enabled {
-            let context = LAContext()
-            let ok = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Turn on app lock")) ?? false
-            guard ok else { return false }
+            guard await Self.authenticate(reason: "Turn on app lock") else { return false }
         }
         UserDefaults.standard.set(enabled, forKey: PrefKey.appLockEnabled)
         if !enabled { isLocked = false }

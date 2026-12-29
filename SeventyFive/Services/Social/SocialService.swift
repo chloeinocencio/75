@@ -86,17 +86,59 @@ final class SocialService: ObservableObject {
     func checkAccount() async {
         do {
             switch try await container.accountStatus() {
-            case .available: accountState = .available
+            case .available:
+                try await syncProfile()
+                accountState = .available
             case .noAccount: accountState = .noAccount
             case .restricted: accountState = .restricted
             case .temporarilyUnavailable: accountState = .temporarilyUnavailable
-            case .couldNotDetermine: accountState = .unknown
-            @unknown default: accountState = .unknown
+            case .couldNotDetermine: markUnreachable()
+            @unknown default: markUnreachable()
             }
         } catch {
-            accountState = .unknown
+            markUnreachable()
             report(error)
         }
+    }
+
+    /// With a cached profile, keep showing it; without one, say iCloud can't be reached
+    /// instead of spinning forever.
+    private func markUnreachable() {
+        accountState = hasProfile ? .unknown : .temporarilyUnavailable
+    }
+
+    /// Makes the cached profile match the signed-in iCloud account.
+    ///
+    /// After a reinstall the profile still exists in iCloud, so it's picked up again (same
+    /// code, same friends, and it can still be deleted). After switching iCloud accounts the
+    /// previous person's profile and friends are dropped from this phone.
+    private func syncProfile() async throws {
+        let recordName = try await myRecordName()
+        guard profile?.recordName != recordName else { return }
+        if hasProfile { clearLocalProfile() }
+
+        let record: CKRecord
+        do {
+            record = try await db.record(for: CKRecord.ID(recordName: recordName))
+        } catch let error as CKError where error.code == .unknownItem {
+            return   // never turned Friends on
+        }
+        guard let name = record["displayName"] as? String, let code = record["inviteCode"] as? String else { return }
+        profile = MyProfile(recordName: recordName, displayName: name, inviteCode: code)
+        isSharing = Sanitize.int(record.object(forKey: "isSharing"), in: 0...1) == 1
+        defaults.set(isSharing, forKey: Key.sharing)
+        persistProfile()
+    }
+
+    private func clearLocalProfile() {
+        profile = nil
+        friends = []
+        incoming = []
+        outgoingPending = []
+        lastPublished = nil
+        lastRefresh = nil
+        defaults.removeObject(forKey: Key.profile)
+        defaults.removeObject(forKey: Key.friendsCache)
     }
 
     private func myRecordName() async throws -> String {
@@ -135,17 +177,19 @@ final class SocialService: ObservableObject {
     }
 
     func setSharing(_ on: Bool) async {
-        isSharing = on
-        defaults.set(on, forKey: Key.sharing)
-        lastPublished = nil
         guard let profile else { return }
-        _ = await perform {
+        isSharing = on
+        lastPublished = nil
+        let saved = await perform {
             let record = CKRecord(recordType: "Profile", recordID: CKRecord.ID(recordName: profile.recordName))
             record["isSharing"] = NSNumber(value: on)
             if !on { self.zeroProgress(record) }
             record["updatedAt"] = Date() as CKRecordValue
             try await self.upsert(record)
         }
+        // If iCloud never got the change, friends still see progress, so don't claim otherwise.
+        if !saved { isSharing = !on }
+        defaults.set(isSharing, forKey: Key.sharing)
     }
 
     /// Publishes today's progress if it changed. Cheap to call often: it no-ops when there's
@@ -177,13 +221,7 @@ final class SocialService: ObservableObject {
             // Connections first, profile last: if this fails halfway the profile is still
             // here, so the user can simply try again.
             try await self.deleteRecords(mine + [profile.recordName])
-            self.profile = nil
-            self.friends = []
-            self.incoming = []
-            self.outgoingPending = []
-            self.lastPublished = nil
-            self.defaults.removeObject(forKey: Key.profile)
-            self.defaults.removeObject(forKey: Key.friendsCache)
+            self.clearLocalProfile()
         }
     }
 

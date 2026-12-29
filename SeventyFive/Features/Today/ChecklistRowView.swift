@@ -11,12 +11,7 @@ struct ChecklistRowView: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: task.systemImage)
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 40, height: 40)
-                    .foregroundStyle(isComplete ? Theme.limeInk : Theme.ink)
-                    .background(isComplete ? Theme.lime : Theme.surface2, in: Circle())
-                    .symbolEffect(.bounce, value: isComplete)
+                TaskGlyph(systemImage: task.systemImage, isFilled: isComplete)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(task.title)
@@ -68,12 +63,7 @@ struct CounterRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
-                Image(systemName: task.systemImage)
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 40, height: 40)
-                    .foregroundStyle(isComplete ? Theme.limeInk : Theme.ink)
-                    .background(isComplete ? Theme.lime : Theme.surface2, in: Circle())
-                    .symbolEffect(.bounce, value: isComplete)
+                TaskGlyph(systemImage: task.systemImage, isFilled: isComplete)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(task.title)

@@ -53,3 +53,27 @@ targets:
         # Set this to your Apple Developer Team ID (Xcode → Signing & Capabilities),
         # or leave empty and pick the team in Xcode. CloudKit needs a paid team.
         DEVELOPMENT_TEAM: ""
+    scheme:
+      testTargets:
+        - SeventyFiveTests
+        - SeventyFiveUITests
+  SeventyFiveTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/Unit]
+    dependencies:
+      - target: SeventyFive
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "5.0"
+  SeventyFiveUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/UI]
+    dependencies:
+      - target: SeventyFive
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "5.0"

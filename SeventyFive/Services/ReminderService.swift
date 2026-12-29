@@ -28,19 +28,19 @@ enum ReminderService {
 
     /// Replaces any pending reminders with a fresh week.
     ///
-    /// - Parameters:
-    ///   - minutesAfterMidnight: local time to fire each day.
-    ///   - todayComplete: skip today's reminder when the checklist is already done.
-    ///   - mode: shapes the wording; 75 Hard's message mentions the reset rule.
-    ///   - currentDay / totalDays: number the messages, and schedule nothing past the
-    ///     final day of the challenge.
-    static func reschedule(minutesAfterMidnight: Int, todayComplete: Bool, mode: ChallengeMode, currentDay: Int, totalDays: Int) {
+    /// Skips today if its checklist is done, and schedules nothing past the final day or
+    /// once the challenge is over.
+    static func reschedule(for challenge: Challenge, minutesAfterMidnight: Int) {
         let center = UNUserNotificationCenter.current()
         cancelAll()
+        guard challenge.outcome == .inProgress else { return }
+
+        let currentDay = challenge.currentDayNumber
+        let todayComplete = challenge.todayEntry?.isFullyComplete ?? false
 
         let calendar = Calendar.current
         let now = Date()
-        let lastDayOffset = max(0, totalDays - currentDay)
+        let lastDayOffset = max(0, challenge.totalDays - currentDay)
 
         for offset in 0..<min(horizonDays, lastDayOffset + 1) {
             if offset == 0 && todayComplete { continue }
@@ -51,7 +51,7 @@ enum ReminderService {
 
             let content = UNMutableNotificationContent()
             content.title = "Day \(currentDay + offset) check-in"
-            content.body = message(for: mode)
+            content.body = message(for: challenge.mode)
             content.sound = .default
 
             let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)

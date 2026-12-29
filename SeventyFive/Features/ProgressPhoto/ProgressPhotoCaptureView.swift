@@ -105,30 +105,14 @@ struct ProgressPhotoCaptureView: View {
                 }
             }
         }
-        .alert("Couldn't save photo", isPresented: Binding(
-            // While the review screen is up it shows the error itself; an alert on this view
-            // would be stuck behind it.
-            get: { saveError != nil && review == nil },
-            set: { if !$0 { saveError = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(saveError ?? "")
-        }
+        // While the review screen is up it shows the error itself; an alert on this view would
+        // be stuck behind it.
+        .errorAlert("Couldn't save photo", message: $saveError, isActive: review == nil)
     }
 
     private var topBar: some View {
         HStack {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(12)
-                    .background(.black.opacity(0.4), in: Circle())
-            }
-            .accessibilityLabel("Close camera")
+            OverlayCircleButton(systemImage: "xmark", label: "Close camera") { dismiss() }
 
             Spacer()
 
@@ -141,16 +125,7 @@ struct ProgressPhotoCaptureView: View {
 
             Spacer()
 
-            Button {
-                camera.flipCamera()
-            } label: {
-                Image(systemName: "arrow.triangle.2.circlepath.camera")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(12)
-                    .background(.black.opacity(0.4), in: Circle())
-            }
-            .accessibilityLabel("Switch camera")
+            OverlayCircleButton(systemImage: "arrow.triangle.2.circlepath.camera", label: "Switch camera") { camera.flipCamera() }
             .opacity(showsCamera ? 1 : 0)
             .disabled(!showsCamera)
         }
@@ -218,16 +193,7 @@ struct ProgressPhotoCaptureView: View {
 
     private var bottomBar: some View {
         HStack {
-            Button {
-                showLibraryPicker = true
-            } label: {
-                Image(systemName: "photo.on.rectangle")
-                    .font(.title3)
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(.black.opacity(0.4), in: Circle())
-            }
-            .accessibilityLabel("Choose a photo")
+            OverlayCircleButton(systemImage: "photo.on.rectangle", label: "Choose a photo") { showLibraryPicker = true }
 
             Spacer()
 
@@ -253,7 +219,7 @@ struct ProgressPhotoCaptureView: View {
             Spacer()
 
             // Balances the library button so the shutter stays centred.
-            Color.clear.frame(width: 48, height: 48)
+            Color.clear.frame(width: 46, height: 46)
         }
         .padding(.top, 16)
     }
@@ -370,29 +336,14 @@ private struct PhotoReviewView: View {
                     Button("Retake", action: onRetake)
                         .buttonStyle(QuietButtonStyle(compact: false))
 
-                    Button {
-                        onUse()
-                    } label: {
-                        if isSaving {
-                            ProgressView().tint(Theme.limeInk)
-                        } else {
-                            Text("Use \(pose.rawValue) Photo")
-                        }
+                    BusyButton(isBusy: isSaving, action: onUse) {
+                        Text("Use \(pose.rawValue) Photo")
                     }
-                    .buttonStyle(LimeButtonStyle())
-                    .disabled(isSaving)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 40)
             }
         }
-        .alert("Couldn't save photo", isPresented: Binding(
-            get: { saveError != nil },
-            set: { if !$0 { saveError = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(saveError ?? "")
-        }
+        .errorAlert("Couldn't save photo", message: $saveError)
     }
 }

@@ -14,7 +14,7 @@ struct MosaicCard: View {
     var body: some View {
         let total = challenge.totalDays
         let completed = challenge.completedDayCount
-        let missed = challenge.missedDayCount(through: challenge.calendarDayNumber - 1)
+        let missed = challenge.missedDayCount
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {

@@ -59,9 +59,13 @@ function send(res, status, body, headers = {}, method = "GET") {
   res.end(method === "HEAD" ? undefined : body);
 }
 
+function sendText(res, status, text, method) {
+  send(res, status, text, { "Content-Type": "text/plain; charset=utf-8" }, method);
+}
+
 function serveShell(res, method) {
   fs.readFile(path.join(ROOT, "index.html"), (err, shell) => {
-    if (err) return send(res, 404, "Not found", { "Content-Type": "text/plain; charset=utf-8" }, method);
+    if (err) return sendText(res, 404, "Not found", method);
     send(res, 200, shell, { "Content-Type": TYPES[".html"], "Cache-Control": "no-cache" }, method);
   });
 }
@@ -77,10 +81,10 @@ const server = http.createServer((req, res) => {
     try {
       urlPath = decodeURIComponent((req.url || "/").split("?")[0].split("#")[0]);
     } catch (_) {
-      return send(res, 400, "Bad request", { "Content-Type": "text/plain; charset=utf-8" }, method);
+      return sendText(res, 400, "Bad request", method);
     }
     if (urlPath.includes("\0") || urlPath.length > 512) {
-      return send(res, 400, "Bad request", { "Content-Type": "text/plain; charset=utf-8" }, method);
+      return sendText(res, 400, "Bad request", method);
     }
 
     const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
@@ -91,18 +95,18 @@ const server = http.createServer((req, res) => {
     const segments = relative.split(path.sep);
     if (relative.startsWith("..") || path.isAbsolute(relative) || segments.some((s) => s.startsWith("."))
         || NEVER_SERVE.has(relative)) {
-      return send(res, 404, "Not found", { "Content-Type": "text/plain; charset=utf-8" }, method);
+      return sendText(res, 404, "Not found", method);
     }
 
     const ext = path.extname(filePath).toLowerCase();
     if (!ext) return serveShell(res, method);   // client-side route → app shell
     const type = TYPES[ext];
-    if (!type) return send(res, 404, "Not found", { "Content-Type": "text/plain; charset=utf-8" }, method);
+    if (!type) return sendText(res, 404, "Not found", method);
 
     fs.readFile(filePath, (err, data) => {
       if (err) {
         if (ext === ".html") return serveShell(res, method);
-        return send(res, 404, "Not found", { "Content-Type": "text/plain; charset=utf-8" }, method);
+        return sendText(res, 404, "Not found", method);
       }
       send(res, 200, data, {
         "Content-Type": type,
@@ -111,7 +115,7 @@ const server = http.createServer((req, res) => {
     });
   } catch (err) {
     console.error("request failed:", err && err.message);
-    if (!res.headersSent) send(res, 500, "Server error", { "Content-Type": "text/plain; charset=utf-8" });
+    if (!res.headersSent) sendText(res, 500, "Server error");
     else res.end();
   }
 });

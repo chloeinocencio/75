@@ -36,9 +36,7 @@ struct TodayView: View {
     /// Deliberately read-only: creating the entry lazily from inside `body` would mutate
     /// SwiftData mid-render, which SwiftUI treats as a state change and re-renders for — a
     /// feedback loop. Creation happens in `.task` and on rollover instead.
-    private var todayEntry: DailyEntry? {
-        challenge.entry(forDay: challenge.currentDayNumber)
-    }
+    private var todayEntry: DailyEntry? { challenge.todayEntry }
 
     @discardableResult
     @MainActor
@@ -68,24 +66,10 @@ struct TodayView: View {
 
     /// Keeps reminders and the friends snapshot in step with the checklist.
     private func syncOutside() {
-        let fraction = todayEntry?.completionFraction ?? 0
-        let done = todayEntry?.isFullyComplete ?? false
-        if remindersEnabled && challenge.outcome == .inProgress {
-            ReminderService.reschedule(
-                minutesAfterMidnight: reminderMinutes,
-                todayComplete: done,
-                mode: challenge.mode,
-                currentDay: challenge.currentDayNumber,
-                totalDays: challenge.totalDays
-            )
+        if remindersEnabled {
+            ReminderService.reschedule(for: challenge, minutesAfterMidnight: reminderMinutes)
         }
-        let snapshot = ProgressSnapshot(
-            tier: challenge.mode.rawValue,
-            day: challenge.currentDayNumber,
-            totalDays: challenge.totalDays,
-            streak: challenge.currentStreak,
-            todayFraction: fraction
-        )
+        let snapshot = challenge.progressSnapshot
         Task { await social.publish(snapshot) }
     }
 
@@ -153,6 +137,8 @@ struct TodayView: View {
                 if phase == .active { rollOverIfNeeded() }
             }
             .onChange(of: todayEntry?.completionFraction ?? 0) { _, _ in syncOutside() }
+            // Finishing yesterday changes the streak without touching today.
+            .onChange(of: challenge.completedDayCount) { _, _ in syncOutside() }
             .onChange(of: todayEntry?.isFullyComplete ?? false) { old, new in
                 if !old && new { celebrate() }
             }
@@ -182,7 +168,7 @@ struct TodayView: View {
                 Button("Start a new challenge") { archiveAndRestart() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This challenge and its photos stay saved on your iPhone.")
+                Text("This challenge stays saved. Find its photos in Settings, under Past challenges.")
             }
         }
     }
@@ -285,37 +271,22 @@ struct TodayView: View {
 
     // MARK: - Banners
 
-    /// Inverted ink-on-cream rather than red, matching the web build's alerts.
     private var hardResetBanner: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("A day was missed", systemImage: "exclamationmark.triangle.fill")
-                .font(.headline)
-            Text("Strict has no grace days — the rule is to restart at Day 1. Your history and photos are kept.")
-                .font(.subheadline)
-                .opacity(0.8)
-            Button("Restart at Day 1") { showResetConfirm = true }
-                .buttonStyle(LimeButtonStyle(compact: true))
-        }
-        .foregroundStyle(Theme.bg)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ink, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        InkBanner(
+            title: "A day was missed",
+            systemImage: "exclamationmark.triangle.fill",
+            text: "Strict has no grace days — the rule is to restart at Day 1. Your history and photos are kept.",
+            actionLabel: "Restart at Day 1"
+        ) { showResetConfirm = true }
     }
 
     private var overBudgetBanner: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Over the 7-miss allowance", systemImage: "heart.slash.fill")
-                .font(.headline)
-            Text("Steady finishes at 68 of 75 days. You can keep going for the habit — or start fresh.")
-                .font(.subheadline)
-                .opacity(0.8)
-            Button("Start fresh") { showNewChallengeConfirm = true }
-                .buttonStyle(LimeButtonStyle(compact: true))
-        }
-        .foregroundStyle(Theme.bg)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.ink, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        InkBanner(
+            title: "Over the 7-miss allowance",
+            systemImage: "heart.slash.fill",
+            text: "Steady finishes at 68 of 75 days. You can keep going for the habit — or start fresh.",
+            actionLabel: "Start fresh"
+        ) { showNewChallengeConfirm = true }
     }
 
     private func yesterdayCard(day: Int) -> some View {
@@ -378,14 +349,9 @@ struct TodayView: View {
         let day = challenge.currentDayNumber
         let isMilestone = challenge.isPhotoExpected(onDay: day)
         let hasPhotoToday = !entry.photos.isEmpty
-        let highlight = isMilestone && !hasPhotoToday
 
         return HStack(spacing: 14) {
-            Image(systemName: hasPhotoToday ? "checkmark" : "camera.fill")
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 40, height: 40)
-                .foregroundStyle(highlight || hasPhotoToday ? Theme.limeInk : Theme.ink)
-                .background(highlight || hasPhotoToday ? Theme.lime : Theme.surface2, in: Circle())
+            TaskGlyph(systemImage: hasPhotoToday ? "checkmark" : "camera.fill", isFilled: isMilestone || hasPhotoToday)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(isMilestone ? "Day \(day) milestone photo" : "Progress photo")
@@ -446,8 +412,7 @@ struct TodayView: View {
     }
 
     private func archiveAndRestart() {
-        challenge.isArchived = true
+        challenge.archive()
         try? modelContext.save()
-        ReminderService.cancelAll()
     }
 }

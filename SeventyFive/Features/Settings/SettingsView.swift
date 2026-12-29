@@ -15,6 +15,9 @@ struct SettingsView: View {
 
     let challenge: Challenge
 
+    @Query(filter: #Predicate<Challenge> { $0.isArchived }, sort: \Challenge.startDate, order: .reverse)
+    private var pastChallenges: [Challenge]
+
     @State private var notificationsDenied = false
     @State private var confirm: Confirmation?
     @State private var renaming = false
@@ -24,6 +27,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 challengeSection
+                pastChallengesSection
                 remindersSection
                 displaySection
                 privacySection
@@ -72,6 +76,23 @@ struct SettingsView: View {
             if let pounds = challenge.bodyWeightPounds {
                 LabeledContent("Water goal", value: unit.format(liters: challenge.waterGoalLiters))
                     .accessibilityHint("Based on \(Int(pounds)) pounds")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var pastChallengesSection: some View {
+        if !pastChallenges.isEmpty {
+            Section("Past challenges") {
+                ForEach(pastChallenges) { past in
+                    NavigationLink {
+                        PhotoGridView(challenge: past)
+                            .navigationTitle("\(past.mode.name) photos")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        LabeledContent(past.mode.name, value: "\(past.completedDayCount) days · \(past.startDate.formatted(date: .abbreviated, time: .omitted))")
+                    }
+                }
             }
         }
     }
@@ -216,21 +237,14 @@ struct SettingsView: View {
 
     private func rescheduleReminders() {
         guard remindersEnabled else { return }
-        ReminderService.reschedule(
-            minutesAfterMidnight: reminderMinutes,
-            todayComplete: challenge.entry(forDay: challenge.currentDayNumber)?.isFullyComplete ?? false,
-            mode: challenge.mode,
-            currentDay: challenge.currentDayNumber,
-            totalDays: challenge.totalDays
-        )
+        ReminderService.reschedule(for: challenge, minutesAfterMidnight: reminderMinutes)
     }
 
     private func run(_ item: Confirmation) {
         switch item {
         case .newChallenge:
-            challenge.isArchived = true
+            challenge.archive()
             try? modelContext.save()
-            ReminderService.cancelAll()
             dismiss()
         case .eraseAll:
             // Hide the challenge first so no visible view still holds the model, then
@@ -291,7 +305,7 @@ private enum Confirmation: Identifiable {
 
     var message: String {
         switch self {
-        case .newChallenge: return "Your current challenge and photos stay saved on this iPhone."
+        case .newChallenge: return "Your current challenge stays saved. Find its photos here, under Past challenges."
         case .eraseAll: return "Every challenge, photo and setting on this iPhone is deleted. This can't be undone. Your Friends profile is separate — delete it above."
         case .deleteProfile: return "Friends will no longer see you, and your invite code stops working."
         }

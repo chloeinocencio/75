@@ -114,11 +114,6 @@ final class Challenge {
         currentAttemptDays.filter(\.isFullyComplete).count
     }
 
-    var progressFraction: Double {
-        guard totalDays > 0 else { return 0 }
-        return Double(completedDayCount) / Double(totalDays)
-    }
-
     var waterGoalLiters: Double {
         guard let task = mode.tasks.first(where: { if case .water = $0 { return true }; return false }),
               case .water(let goal) = task else { return 3.0 }
@@ -189,6 +184,26 @@ final class Challenge {
 
     func entry(forDay dayNumber: Int) -> DailyEntry? {
         days.first { $0.dayNumber == dayNumber && $0.attemptNumber == attemptNumber }
+    }
+
+    /// Today's record, or nil until the Today screen has created it.
+    var todayEntry: DailyEntry? { entry(forDay: currentDayNumber) }
+
+    /// What friends see, and the only thing that is ever published.
+    var progressSnapshot: ProgressSnapshot {
+        ProgressSnapshot(
+            tier: mode.rawValue,
+            day: currentDayNumber,
+            totalDays: totalDays,
+            streak: currentStreak,
+            todayFraction: todayEntry?.completionFraction ?? 0
+        )
+    }
+
+    /// Puts this challenge away, keeping its days and photos, so a new one can start.
+    func archive() {
+        isArchived = true
+        ReminderService.cancelAll()
     }
 
     /// What a day looks like in the 75-day mosaic.

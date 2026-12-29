@@ -9,6 +9,8 @@
 
 const OZ_PER_L = 33.814;
 const LB_PER_KG = 2.20462;
+/* Outside this range a weight is a typo, and would set an unsafe water goal. */
+const MIN_LB = 70, MAX_LB = 700;
 
 const TIERS = {
   soft: {
@@ -21,7 +23,7 @@ const TIERS = {
     tasks: [
       { id: "workout", type: "check", icon: "workout", title: "45-Minute Workout" },
       { id: "diet", type: "check", icon: "diet", title: "Eat Well Today" },
-      { id: "water", type: "count", icon: "water", title: "Water", goal: { litres: 3 }, step: 0.25, unit: "L", dec: 1 },
+      { id: "water", type: "count", icon: "water", title: "Water", goal: { litres: 3 }, step: 0.25, unit: "L", dec: 2 },
       { id: "reading", type: "count", icon: "reading", title: "Reading", goal: { fixed: 10 }, step: 1, unit: " pages", dec: 0 }
     ]
   },
@@ -35,7 +37,7 @@ const TIERS = {
     tasks: [
       { id: "workout", type: "check", icon: "workout", title: "45-Minute Workout" },
       { id: "diet", type: "check", icon: "diet", title: "Diet (90/10)" },
-      { id: "water", type: "count", icon: "water", title: "Water", goal: { halfBodyWeightOz: true }, step: 0.25, unit: "L", dec: 1 },
+      { id: "water", type: "count", icon: "water", title: "Water", goal: { halfBodyWeightOz: true }, step: 0.25, unit: "L", dec: 2 },
       { id: "alcohol", type: "check", icon: "alcohol", title: "No Alcohol" },
       { id: "reading", type: "count", icon: "reading", title: "Reading", goal: { fixed: 10 }, step: 1, unit: " min", dec: 0 },
       { id: "meditation", type: "count", icon: "meditation", title: "Meditation", goal: { fixed: 5 }, step: 1, unit: " min", dec: 0 }
@@ -51,7 +53,7 @@ const TIERS = {
     tasks: [
       { id: "workout", type: "check", icon: "workout", title: "2 × 45-Min Workouts", note: "One must be outdoors" },
       { id: "diet", type: "check", icon: "diet", title: "Diet — No Cheats" },
-      { id: "water", type: "count", icon: "water", title: "Water", goal: { litres: 3.785 }, step: 0.25, unit: "L", dec: 1, note: "One gallon" },
+      { id: "water", type: "count", icon: "water", title: "Water", goal: { litres: 3.785 }, step: 0.25, unit: "L", dec: 2, note: "One gallon" },
       { id: "alcohol", type: "check", icon: "alcohol", title: "No Alcohol" },
       { id: "reading", type: "count", icon: "reading", title: "Reading", goal: { fixed: 10 }, step: 1, unit: " pages", dec: 0, note: "Non-fiction" },
       { id: "photo", type: "check", icon: "photo", title: "Progress Photo" }
@@ -71,16 +73,12 @@ const ICON = {
   alcohol: '<path d="M7 4h10l-1 5a4 4 0 0 1-8 0z"/><path d="M12 13v7"/><path d="M8.5 20h7"/>',
   bed: '<path d="M3 18v-6h18v6"/><path d="M3 12V8"/><circle cx="8" cy="10" r="2"/><path d="M11 12h10"/>',
   tick: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.5L16 9.5"/>',
-  camera: '<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.2"/><path d="M8 7l1.4-2.5h5.2L16 7"/>',
   warn: '<path d="M12 3l9 16H3z"/><path d="M12 9v5"/><path d="M12 17h.01"/>',
   stack: '<rect x="3" y="6" width="15" height="13" rx="2"/><path d="M21 8v9"/><path d="M3 16l4-3 4 3 3-2 4 3"/>',
   split: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18"/>',
-  people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/>',
-  trash: '<path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
-  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-  download: '<path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 20h16"/>'
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>'
 };
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -97,9 +95,8 @@ function blankState() {
     highestDay: 1,        // never let the count regress (see currentDay)
     bodyWeightLb: null,
     days: {},             // dayNumber -> { checks:{}, counts:{}, rest:bool }
-    friends: [],
-    shareProgress: false,
-    theme: null           // null = follow the system
+    attempt: 1,
+    history: []           // earlier Strict attempts: [{ attempt, start, days }]
   };
 }
 
@@ -108,7 +105,14 @@ let state = load();
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return Object.assign(blankState(), JSON.parse(raw));
+    if (raw) {
+      const saved = Object.assign(blankState(), JSON.parse(raw));
+      // Left over from a placeholder Friends tab; no reason to keep people's numbers.
+      delete saved.friends;
+      delete saved.shareProgress;
+      delete saved.theme;
+      return saved;
+    }
   } catch (_) { /* private mode, blocked storage — fall through */ }
   return blankState();
 }
@@ -135,8 +139,7 @@ function db() {
     if (!("indexedDB" in window)) return reject(new Error("no indexeddb"));
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => {
-      const store = req.result.createObjectStore(DB_STORE, { keyPath: "id", autoIncrement: true });
-      store.createIndex("day", "day");
+      req.result.createObjectStore(DB_STORE, { keyPath: "id", autoIncrement: true });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -149,8 +152,9 @@ async function putPhoto(record) {
   return new Promise((resolve, reject) => {
     const tx = d.transaction(DB_STORE, "readwrite");
     const req = tx.objectStore(DB_STORE).add(record);
-    req.onsuccess = () => resolve(req.result);
-    tx.onerror = () => reject(tx.error);
+    // Wait for the commit: running out of space is only reported when it's attempted.
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error("Couldn't store the photo."));
   });
 }
 
@@ -189,6 +193,18 @@ async function refreshPhotos() {
 }
 
 const photoURL = (p) => urls.get(p.id) || "";
+const photosOfPose = (pose) => photos.filter((p) => p.pose === pose);
+const countPhotos = (n) => `${n} ${n === 1 ? "photo" : "photos"}`;
+
+/** Deletes photos from storage and releases their object URLs. */
+async function removePhotos(list) {
+  for (const p of list) {
+    try { await deletePhoto(p.id); } catch (_) { continue; }
+    URL.revokeObjectURL(urls.get(p.id));
+    urls.delete(p.id);
+  }
+  await refreshPhotos();
+}
 
 /* ------------------------------------------------------------- backup file */
 
@@ -342,7 +358,7 @@ async function exportBackup() {
   const blob = zipStore(entries);
   downloadBlob(blob, `75-backup-${new Date().toISOString().slice(0, 10)}.zip`);
   const mb = (blob.size / 1048576).toFixed(1);
-  toast(`Backup saved \u2014 ${photos.length} ${photos.length === 1 ? "photo" : "photos"}, ${mb} MB.`);
+  toast(`Backup saved \u2014 ${countPhotos(photos.length)}, ${mb} MB.`);
 }
 
 async function importBackup(file) {
@@ -371,44 +387,36 @@ async function importBackup(file) {
     incoming.push({ ...photo, blob: new Blob([data], { type: "image/jpeg" }) });
   }
 
-  for (const p of photos) { try { await deletePhoto(p.id); } catch (_) {} }
-  urls.forEach((u) => URL.revokeObjectURL(u));
-  urls.clear();
-  photos = [];
-
-  for (const photo of incoming) await putPhoto(photo);
+  // New photos go in before the old ones come out. If storage fills up halfway, the new ones
+  // are taken back and nothing that was here is lost.
+  const old = photos;
+  const added = [];
+  try {
+    for (const photo of incoming) added.push({ id: await putPhoto(photo) });
+  } catch (_) {
+    await removePhotos(added);
+    throw new Error("Not enough storage to restore that backup. Nothing was changed.");
+  }
+  await removePhotos(old);
 
   state = nextState;
   save();
-  await refreshPhotos();
   boot();
-  toast(`Restored — ${incoming.length} ${incoming.length === 1 ? "photo" : "photos"}.`);
+  toast(`Restored — ${countPhotos(incoming.length)}.`);
 }
 
-const POSE_NAMES = ["Front", "Side", "Back"];
 const intIn = (v, lo, hi, dflt) => (Number.isInteger(v) && v >= lo && v <= hi ? v : dflt);
 const numIn = (v, lo, hi, dflt) => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : dflt);
-const shortText = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max) : "");
 
-/** Rebuilds app state from an untrusted object, keeping only fields of the right type. */
-function sanitizeState(raw) {
-  const out = blankState();
-  out.tier = Object.prototype.hasOwnProperty.call(TIERS, raw.tier) ? raw.tier : null;
-  if (Array.isArray(raw.start) && raw.start.length === 3) {
-    const [y, m, d] = raw.start;
-    if (intIn(y, 2000, 2200, 0) && intIn(m, 1, 12, 0) && intIn(d, 1, 31, 0)) out.start = [y, m, d];
-  }
-  out.totalDays = intIn(raw.totalDays, 1, 365, 75);
-  out.highestDay = intIn(raw.highestDay, 1, out.totalDays, 1);
-  out.attempt = intIn(raw.attempt, 1, 999, 1);
-  out.bodyWeightLb = numIn(raw.bodyWeightLb, 70, 700, null);
-  out.shareProgress = raw.shareProgress === true;
-  out.theme = raw.theme === "light" || raw.theme === "dark" ? raw.theme : null;
+const civilDate = (v) => (Array.isArray(v) && v.length === 3
+  && intIn(v[0], 2000, 2200, 0) && intIn(v[1], 1, 12, 0) && intIn(v[2], 1, 31, 0) ? v.slice() : null);
 
-  const days = raw.days && typeof raw.days === "object" ? raw.days : {};
+function sanitizeDays(raw, totalDays) {
+  const out = {};
+  const days = raw && typeof raw === "object" ? raw : {};
   for (const key of Object.keys(days).slice(0, 400)) {
     const n = Number(key);
-    if (!Number.isInteger(n) || n < 1 || n > out.totalDays) continue;
+    if (!Number.isInteger(n) || n < 1 || n > totalDays) continue;
     const src = days[key] || {};
     const rec = { checks: {}, counts: {}, rest: src.rest === true };
     for (const [k, v] of Object.entries(src.checks || {}).slice(0, 20)) {
@@ -417,19 +425,31 @@ function sanitizeState(raw) {
     for (const [k, v] of Object.entries(src.counts || {}).slice(0, 20)) {
       if (/^[a-z-]{1,20}$/.test(k)) rec.counts[k] = numIn(v, 0, 10000, 0);
     }
-    out.days[n] = rec;
+    out[n] = rec;
   }
+  return out;
+}
 
-  out.friends = (Array.isArray(raw.friends) ? raw.friends : []).slice(0, 200).map((f, i) => ({
-    id: intIn(f && f.id, 0, Number.MAX_SAFE_INTEGER, Date.now() + i),
-    name: shortText(f && f.name, 60) || "Friend",
-    phone: shortText(f && f.phone, 30),
+/** Rebuilds app state from an untrusted object, keeping only fields of the right type. */
+function sanitizeState(raw) {
+  const out = blankState();
+  out.tier = Object.prototype.hasOwnProperty.call(TIERS, raw.tier) ? raw.tier : null;
+  out.start = civilDate(raw.start);
+  out.totalDays = intIn(raw.totalDays, 1, 365, 75);
+  out.highestDay = intIn(raw.highestDay, 1, out.totalDays, 1);
+  out.attempt = intIn(raw.attempt, 1, 999, 1);
+  out.bodyWeightLb = numIn(raw.bodyWeightLb, MIN_LB, MAX_LB, null);
+  out.days = sanitizeDays(raw.days, out.totalDays);
+  out.history = (Array.isArray(raw.history) ? raw.history : []).slice(-100).map((h) => ({
+    attempt: intIn(h && h.attempt, 1, 999, 1),
+    start: civilDate(h && h.start),
+    days: sanitizeDays(h && h.days, out.totalDays)
   }));
   return out;
 }
 
 function sanitizePhotoRecord(rec) {
-  if (!rec || typeof rec.file !== "string" || !POSE_NAMES.includes(rec.pose)) return null;
+  if (!rec || typeof rec.file !== "string" || !POSES.includes(rec.pose)) return null;
   return {
     day: intIn(rec.day, 1, 365, 1),
     attempt: intIn(rec.attempt, 1, 999, 1),
@@ -492,7 +512,7 @@ function goalFor(task) {
   return 1;
 }
 
-const fmtAmount = (v, task) => (task.dec ? v.toFixed(task.dec) : String(Math.round(v))) + task.unit;
+const fmtAmount = (v, task) => Number(v.toFixed(task.dec)) + task.unit;
 
 function taskDone(task, rec) {
   if (task.type === "check") return !!rec.checks[task.id];
@@ -531,6 +551,14 @@ function missedDays() {
   let n = 0;
   for (let d = 1; d <= last; d++) if (!dayComplete(d)) n++;
   return n;
+}
+
+/** One rest day per rolling week: the day it opens again, or 0 if it's available today. */
+function restDayOpens(day) {
+  for (let d = day - 1; d >= Math.max(1, day - 6); d--) {
+    if (state.days[d] && state.days[d].rest) return d + 7;
+  }
+  return 0;
 }
 
 function streak() {
@@ -577,10 +605,10 @@ const $ = (sel) => document.querySelector(sel);
 const screenEl = $("#screen");
 let tab = "today";
 
-const TITLES = { today: "Today", photos: "Photos", compare: "Compare", friends: "Friends" };
+const TITLES = { today: "Today", photos: "Photos", compare: "Compare" };
 
 function render() {
-  const views = { today: viewToday, photos: viewPhotos, compare: viewCompare, friends: viewFriends };
+  const views = { today: viewToday, photos: viewPhotos, compare: viewCompare };
   $("#screenTitle").textContent = TITLES[tab];
   screenEl.innerHTML = views[tab]();
 
@@ -657,7 +685,8 @@ function viewToday() {
           <span class="row-label">${task.title}<span class="row-note">Excused — rest day</span></span>
           <span class="row-check">${svg(ICON.tick)}</span></div>`;
     } else if (task.type === "check") {
-      h += `<button class="row" data-act="check" data-id="${task.id}" data-done="${taskDone(task, rec)}">
+      // The photo task is ticked by taking a photo, not by tapping it.
+      h += `<button class="row" data-act="${task.id === "photo" ? "camera" : "check"}" data-id="${task.id}" data-done="${taskDone(task, rec)}">
           <span class="row-glyph">${svg(ICON[task.icon])}</span>
           <span class="row-label"><span class="row-title">${task.title}</span>${task.note ? `<span class="row-note">${task.note}</span>` : ""}</span>
           <span class="row-check">${svg(ICON.tick)}</span></button>`;
@@ -684,7 +713,7 @@ function viewToday() {
     const milestone = day === 1 || day === state.totalDays;
     const hot = milestone && !shot;
     h += `<div class="flag${hot ? " hot" : ""}">
-        <h4>${svg(shot ? ICON.tick : ICON.camera)}${milestone ? `Day ${day} photo` : "Progress photo"}</h4>
+        <h4>${svg(shot ? ICON.tick : ICON.photo)}${milestone ? `Day ${day} photo` : "Progress photo"}</h4>
         <p>${milestone
           ? `${t.name} asks for a photo on Day 1 and Day ${state.totalDays}. This is one of them.`
           : "Not required today. A weekly shot makes the before-and-after much stronger."}</p>
@@ -694,14 +723,16 @@ function viewToday() {
   }
 
   if (t.restDay) {
+    const opens = rec.rest ? 0 : restDayOpens(day);
     h += `<div class="card card-pad">
         <div class="switch-row">
           <span class="row-glyph">${svg(ICON.bed)}</span>
           <span class="row-label">Weekly rest day</span>
-          <button class="switch" role="switch" aria-checked="${!!rec.rest}" aria-label="Weekly rest day" data-act="rest"></button>
+          <button class="switch" role="switch" aria-checked="${!!rec.rest}" aria-label="Weekly rest day" data-act="rest"${opens ? " disabled" : ""}></button>
         </div>
-        <p class="fine">Easy allows one active-recovery day a week in place of the workout.
-           Everything else on the list still counts.</p>
+        <p class="fine">${opens
+          ? `You've used your rest day this week. The next one opens on Day ${opens}.`
+          : "Easy allows one active-recovery day a week in place of the workout. Everything else on the list still counts."}</p>
       </div>`;
   }
 
@@ -712,13 +743,13 @@ function viewToday() {
 
 let selectedPose = "Front";
 
-const poseSeg = (dark) => `<div class="seg${dark ? " seg-dark" : ""}" role="group" aria-label="Pose">` +
+const poseSeg = () => `<div class="seg" role="group" aria-label="Pose">` +
   POSES.map((p) => `<button data-act="pose" data-pose="${p}" aria-pressed="${selectedPose === p}">${p}</button>`).join("") +
   "</div>";
 
 function viewPhotos() {
-  const mine = photos.filter((p) => p.pose === selectedPose);
-  let h = poseSeg(false);
+  const mine = photosOfPose(selectedPose);
+  let h = poseSeg();
 
   if (!mine.length) {
     return h + `<div class="empty">
@@ -736,7 +767,7 @@ function viewPhotos() {
         <b>DAY ${p.day}</b></button>`;
   }
   h += "</div>";
-  h += `<p class="fine">${mine.length} ${mine.length === 1 ? "photo" : "photos"}. Stored on this device only.</p>`;
+  h += `<p class="fine">${countPhotos(mine.length)}. Stored on this device only.</p>`;
   return h;
 }
 
@@ -745,8 +776,8 @@ function viewPhotos() {
 let cmpBefore = null, cmpAfter = null, cmpFrac = 50;
 
 function viewCompare() {
-  const mine = photos.filter((p) => p.pose === selectedPose);
-  let h = poseSeg(false);
+  const mine = photosOfPose(selectedPose);
+  let h = poseSeg();
 
   if (mine.length < 2) {
     return h + `<div class="empty">
@@ -797,7 +828,7 @@ function wireCompare() {
 }
 
 async function exportComparison() {
-  const mine = photos.filter((p) => p.pose === selectedPose);
+  const mine = photosOfPose(selectedPose);
   const before = mine.find((p) => p.id === cmpBefore);
   const after = mine.find((p) => p.id === cmpAfter);
   if (!before || !after) return;
@@ -816,7 +847,6 @@ async function exportComparison() {
   ctx.drawImage(b, aw, 0, bw, h);
 
   ctx.font = `700 ${Math.round(h * 0.035)}px Helvetica, Arial, sans-serif`;
-  ctx.fillStyle = "rgba(0,0,0,.6)";
   ctx.textBaseline = "top";
   const label = (text, x) => {
     const m = ctx.measureText(text);
@@ -843,50 +873,10 @@ const loadImage = (src) => new Promise((res, rej) => {
   img.src = src;
 });
 
-/* --- Friends --- */
-
-function viewFriends() {
-  let h = `<div class="card card-pad">
-      <div class="switch-row">
-        <span class="row-label">Share my progress</span>
-        <button class="switch" role="switch" aria-checked="${!!state.shareProgress}" aria-label="Share my progress" data-act="share"></button>
-      </div>
-      <p class="fine">When this is on, the people you add can see your day count and streak —
-         never your photos. Photos only leave this device if you save a comparison and send it
-         yourself.</p>
-    </div>`;
-
-  if (!state.friends.length) {
-    h += `<div class="empty">
-        ${svg(ICON.people)}
-        <h3>No one added yet</h3>
-        <p>Add a friend by phone number to keep each other honest.</p>
-        <button class="btn btn-primary" data-act="addFriend">Add friend</button>
-      </div>`;
-  } else {
-    h += '<div class="card">';
-    for (const f of state.friends) {
-      const initials = f.name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
-      h += `<div class="person">
-          <span class="avatar">${initials}</span>
-          <span class="who"><b>${escapeHTML(f.name)}</b><span>${escapeHTML(f.phone)}</span></span>
-          <button class="remove" data-act="removeFriend" data-id="${escapeHTML(f.id)}" aria-label="Remove ${escapeHTML(f.name)}">${svg(ICON.trash)}</button>
-        </div>`;
-    }
-    h += "</div>";
-    h += `<button class="btn btn-ghost btn-block" data-act="addFriend">Add friend</button>`;
-  }
-
-  h += `<p class="fine">Everyone you add is stored on this device. Sharing with their phone
-     needs a server, which this build doesn't have yet — so nothing is sent anywhere.</p>`;
-  return h;
-}
-
 const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /* ------------------------------------------------------------- the camera */
-
 
 /**
  * Why the camera didn't open. getUserMedia fails for several unrelated reasons and they
@@ -913,6 +903,7 @@ function cameraFailureReason(err) {
 
 const camera = {
   stream: null,
+  attempt: 0,          // bumped by every start and stop, so a late getUserMedia knows it's stale
   facing: "user",
   captured: null,
   pose: "Front",
@@ -929,16 +920,25 @@ const camera = {
   async start() {
     const video = $("#cam");
     const unavailable = $("#camUnavailable");
+    let stream = null;
+    this.stop();
+    const attempt = ++this.attempt;
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error("unsupported");
       }
-      this.stop();
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: this.facing, width: { ideal: 1440 }, height: { ideal: 1920 } },
         audio: false
       });
-      video.srcObject = this.stream;
+      // Closed or flipped while the permission prompt was up: let this camera go, or it
+      // would stay on with nothing showing.
+      if (attempt !== this.attempt) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      this.stream = stream;
+      video.srcObject = stream;
       video.classList.toggle("mirror", this.facing === "user");
       video.hidden = false;
       unavailable.hidden = true;
@@ -946,6 +946,7 @@ const camera = {
       $("#camFlip").hidden = false;
       await video.play().catch(() => {});
     } catch (err) {
+      if (attempt !== this.attempt) return;
       video.hidden = true;
       unavailable.hidden = false;
       $("#shutter").hidden = true;
@@ -955,6 +956,7 @@ const camera = {
   },
 
   stop() {
+    this.attempt++;
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
@@ -970,7 +972,7 @@ const camera = {
 
   /** The previous photo of this pose, shown over the feed so framing stays consistent. */
   updateGhost() {
-    const prior = photos.filter((p) => p.pose === this.pose).slice(-1)[0];
+    const prior = photosOfPose(this.pose).slice(-1)[0];
     const ghost = $("#ghost");
     const controls = $("#ghostControls");
     if (!prior) {
@@ -1070,7 +1072,8 @@ function modal({ title, body, actions }) {
     btn.className = "btn " + (a.style || "btn-ghost");
     btn.textContent = a.label;
     btn.addEventListener("click", () => {
-      const keep = a.onClick && a.onClick();
+      // Only an explicit true keeps it open. Async actions return a promise, which is truthy.
+      const keep = a.onClick && a.onClick() === true;
       if (!keep) $("#modal").hidden = true;
     });
     wrap.appendChild(btn);
@@ -1078,39 +1081,13 @@ function modal({ title, body, actions }) {
   $("#modal").hidden = false;
 }
 
-function addFriendDialog() {
-  modal({
-    title: "Add friend",
-    body: `<div class="field"><label for="fName">Name</label>
-             <div class="field-row"><input id="fName" type="text" autocomplete="name" placeholder="Their name"></div></div>
-           <div class="field"><label for="fPhone">Phone number</label>
-             <div class="field-row"><input id="fPhone" type="tel" autocomplete="tel" placeholder="+1 555 000 0000"></div></div>
-           <p class="fine">Saved on this device. No message is sent — connecting with their
-              phone needs a server this build doesn't have yet.</p>`,
-    actions: [
-      { label: "Cancel" },
-      {
-        label: "Add", style: "btn-primary",
-        onClick: () => {
-          const name = $("#fName").value.trim();
-          const phone = $("#fPhone").value.trim();
-          if (!phone) { toast("A phone number is needed."); return true; }
-          state.friends.push({ id: Date.now(), name: name || phone, phone });
-          save();
-          render();
-        }
-      }
-    ]
-  });
-}
-
 function settingsDialog() {
   const t = tier();
   modal({
     title: "Settings",
     body: `<p><b>${t.name}</b> — day ${currentDay()} of ${state.totalDays},
-             started ${state.start ? state.start.slice().reverse().join("/") : "—"}.</p>
-           <p>${photos.length} ${photos.length === 1 ? "photo" : "photos"} stored on this device.</p>
+             started ${new Date(state.start[0], state.start[1] - 1, state.start[2]).toLocaleDateString()}.</p>
+           <p>${countPhotos(photos.length)} stored on this device.</p>
            <p>Everything here is saved in this browser. Clearing site data erases it, and it
               doesn't follow you to another device — so take a backup now and then.</p>`,
     actions: [
@@ -1122,16 +1099,13 @@ function settingsDialog() {
         onClick: () => {
           modal({
             title: "Start over?",
-            body: "<p>This erases your days, photos and friends on this device. It can't be undone.</p>",
+            body: "<p>This erases your days and photos on this device. It can't be undone.</p>",
             actions: [
               { label: "Keep my data" },
               {
                 label: "Erase everything", style: "btn-warn",
                 onClick: async () => {
-                  for (const p of photos) { try { await deletePhoto(p.id); } catch (_) {} }
-                  urls.forEach((u) => URL.revokeObjectURL(u));
-                  urls.clear();
-                  photos = [];
+                  await removePhotos(photos);
                   state = blankState();
                   try { localStorage.removeItem(STORE_KEY); } catch (_) {}
                   boot();
@@ -1149,6 +1123,7 @@ function settingsDialog() {
 /* ------------------------------------------------------------- onboarding */
 
 let setupTier = "soft";
+const needsWeight = () => TIERS[setupTier].tasks.some((x) => x.goal && x.goal.halfBodyWeightOz);
 
 function renderSetup() {
   $("#tierCards").innerHTML = Object.entries(TIERS).map(([key, t]) => `
@@ -1161,37 +1136,35 @@ function renderSetup() {
       <ul class="tier-rules">${t.rules.map((r) => `<li>${r}</li>`).join("")}</ul>
     </button>`).join("");
 
-  const needsWeight = TIERS[setupTier].tasks.some((x) => x.goal && x.goal.halfBodyWeightOz);
-  $("#weightField").hidden = !needsWeight;
+  $("#weightField").hidden = !needsWeight();
   $("#startBtn").textContent = `Start ${TIERS[setupTier].name}`;
 }
 
 function beginChallenge() {
-  const needsWeight = TIERS[setupTier].tasks.some((x) => x.goal && x.goal.halfBodyWeightOz);
   let lb = null;
-  if (needsWeight) {
+  if (needsWeight()) {
     const raw = parseFloat($("#weightInput").value);
     if (!raw || raw <= 0) { toast("Enter your body weight to set the water goal."); return; }
     lb = $("#weightUnit").value === "kg" ? raw * LB_PER_KG : raw;
+    if (lb < MIN_LB || lb > MAX_LB) { toast("Double-check that weight. It looks off."); return; }
   }
   state = blankState();
   state.tier = setupTier;
   state.start = todayCivil();
-  state.highestDay = 1;
-  state.attempt = 1;
   state.bodyWeightLb = lb;
   save();
   boot();
 }
 
 function restartChallenge() {
+  state.history.push({ attempt: attemptNumber(), start: state.start, days: state.days });
   state.attempt = attemptNumber() + 1;
   state.start = todayCivil();
   state.highestDay = 1;
   state.days = {};
   save();
   render();
-  toast("Restarted at Day 1. Your photos are kept.");
+  toast("Restarted at Day 1. Your photos and earlier days are kept.");
 }
 
 /* ------------------------------------------------------------------- boot */
@@ -1238,8 +1211,6 @@ screenEl.addEventListener("click", (e) => {
     rec.counts[task.id] = Math.max(0, Math.round(next * 100) / 100);
   } else if (act === "rest") {
     rec.rest = !rec.rest;
-  } else if (act === "share") {
-    state.shareProgress = !state.shareProgress;
   } else if (act === "pose") {
     selectedPose = el.dataset.pose;
   } else if (act === "camera") {
@@ -1253,24 +1224,18 @@ screenEl.addEventListener("click", (e) => {
     });
     return;
   } else if (act === "cycle") {
-    const mine = photos.filter((p) => p.pose === selectedPose);
+    const mine = photosOfPose(selectedPose);
     const key = el.dataset.side === "before" ? "cmpBefore" : "cmpAfter";
     const cur = key === "cmpBefore" ? cmpBefore : cmpAfter;
     const i = mine.findIndex((p) => p.id === cur);
     const next = mine[(i + 1) % mine.length].id;
     if (key === "cmpBefore") cmpBefore = next; else cmpAfter = next;
   } else if (act === "export") {
-    exportComparison();
+    exportComparison().catch(() => toast("Couldn't build the image."));
     return;
   } else if (act === "view") {
     openViewer(Number(el.dataset.id));
     return;
-  } else if (act === "addFriend") {
-    addFriendDialog();
-    return;
-  } else if (act === "removeFriend") {
-    const id = Number(el.dataset.id);
-    state.friends = state.friends.filter((f) => f.id !== id);
   } else {
     return;
   }
@@ -1301,10 +1266,12 @@ function openViewer(id) {
         {
           label: "Delete", style: "btn-warn",
           onClick: async () => {
-            try { await deletePhoto(p.id); } catch (_) {}
-            const u = urls.get(p.id);
-            if (u) { URL.revokeObjectURL(u); urls.delete(p.id); }
-            await refreshPhotos();
+            await removePhotos([p]);
+            // On Strict, deleting a day's only photo un-ticks its photo task.
+            if (tier().photoCadence === "daily" && p.attempt === attemptNumber() && !photosForDay(p.day).length) {
+              dayRecord(p.day).checks.photo = false;
+              save();
+            }
             wrap.remove();
             render();
             toast("Photo deleted.");
@@ -1361,7 +1328,7 @@ $("#restorePick").addEventListener("change", (e) => {
   modal({
     title: "Restore this backup?",
     body: `<p><b>${escapeHTML(file.name)}</b></p>
-           <p>This replaces the challenge, photos and friends currently on this device.
+           <p>This replaces the challenge and photos currently on this device.
               It can't be undone, so back up first if there's anything here worth keeping.</p>`,
     actions: [
       { label: "Cancel" },

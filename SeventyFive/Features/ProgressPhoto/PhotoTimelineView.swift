@@ -1,7 +1,20 @@
 import SwiftUI
 import SwiftData
 
+/// The Photos tab.
 struct PhotoTimelineView: View {
+    let challenge: Challenge
+
+    var body: some View {
+        NavigationStack {
+            PhotoGridView(challenge: challenge)
+                .navigationTitle("Progress Photos")
+        }
+    }
+}
+
+/// A challenge's photos by pose. Also used in Settings for past challenges.
+struct PhotoGridView: View {
     let challenge: Challenge
 
     @State private var selectedPose: PhotoPose = .front
@@ -12,42 +25,36 @@ struct PhotoTimelineView: View {
     var body: some View {
         let photos = challenge.photos(pose: selectedPose)
 
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Picker("Pose", selection: $selectedPose) {
-                        ForEach(PhotoPose.allCases) { pose in
-                            Text(pose.rawValue).tag(pose)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+        ScrollView {
+            VStack(spacing: 16) {
+                PosePicker(selection: $selectedPose)
 
-                    if photos.isEmpty {
-                        ContentUnavailableView(
-                            "No \(selectedPose.rawValue.lowercased()) photos yet",
-                            systemImage: "photo.on.rectangle.angled",
-                            description: Text("Take your first progress photo from the Today tab. Photos stay on this iPhone.")
-                        )
-                        .padding(.top, 50)
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 6) {
-                            ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
-                                thumbnail(photo, index: index)
-                            }
+                if photos.isEmpty {
+                    ContentUnavailableView(
+                        "No \(selectedPose.rawValue.lowercased()) photos yet",
+                        systemImage: "photo.on.rectangle.angled",
+                        description: Text(challenge.isArchived
+                            ? "This challenge has none for this pose."
+                            : "Take your first progress photo from the Today tab. Photos stay on this iPhone.")
+                    )
+                    .padding(.top, 50)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 6) {
+                        ForEach(photos) { photo in
+                            thumbnail(photo)
                         }
                     }
                 }
-                .padding(.horizontal, 16)
             }
-            .themedBackground(glow: 0.15)
-            .navigationTitle("Progress Photos")
-            .fullScreenCover(item: $viewer) { start in
-                PhotoViewerView(challenge: challenge, pose: selectedPose, startID: start.id)
-            }
+            .padding(.horizontal, 16)
+        }
+        .themedBackground(glow: 0.15)
+        .fullScreenCover(item: $viewer) { start in
+            PhotoViewerView(challenge: challenge, pose: selectedPose, startID: start.id)
         }
     }
 
-    private func thumbnail(_ photo: ProgressPhoto, index: Int) -> some View {
+    private func thumbnail(_ photo: ProgressPhoto) -> some View {
         Button {
             viewer = ViewerStart(id: photo.id)
         } label: {
@@ -109,10 +116,10 @@ private struct PhotoViewerView: View {
 
             VStack {
                 HStack {
-                    circleButton("trash", label: "Delete photo") { confirmDelete = true }
+                    OverlayCircleButton(systemImage: "trash", label: "Delete photo") { confirmDelete = true }
                         .disabled(current == nil)
                     Spacer()
-                    circleButton("xmark", label: "Close") { dismiss() }
+                    OverlayCircleButton(systemImage: "xmark", label: "Close") { dismiss() }
                 }
                 .padding()
                 Spacer()
@@ -134,17 +141,6 @@ private struct PhotoViewerView: View {
         } message: {
             Text("It's removed from this iPhone. This can't be undone.")
         }
-    }
-
-    private func circleButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(12)
-                .background(.black.opacity(0.45), in: Circle())
-        }
-        .accessibilityLabel(label)
     }
 
     private func delete(_ photo: ProgressPhoto, from photos: [ProgressPhoto]) {

@@ -37,15 +37,8 @@ struct FriendsView: View {
             .sheet(isPresented: $showAddFriend) {
                 AddFriendSheet()
             }
-            .alert("Friends", isPresented: Binding(
-                // The add-friend sheet shows its own errors inline.
-                get: { social.errorMessage != nil && !showAddFriend },
-                set: { if !$0 { social.errorMessage = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(social.errorMessage ?? "")
-            }
+            // The add-friend sheet shows its own errors inline.
+            .errorAlert("Friends", message: $social.errorMessage, isActive: !showAddFriend)
             .confirmationDialog(
                 pendingAction?.title ?? "",
                 isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } }),
@@ -142,7 +135,7 @@ struct FriendsView: View {
             }
         }
 
-        Text("Friends see your display name, tier, day, streak and today's completion — never your photos, notes or body weight. Turn sharing off in Settings anytime.")
+        Text("Friends see your display name, tier, day, streak and today's completion — never your photos or body weight. Turn sharing off in Settings anytime.")
             .font(.caption)
             .foregroundStyle(Theme.dim)
             .multilineTextAlignment(.center)
@@ -390,33 +383,22 @@ private struct ProfileSetupCard: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 bullet("eye", "They see your tier, day, streak and today's %.")
-                bullet("eye.slash", "Never your photos, notes or body weight.")
+                bullet("eye.slash", "Never your photos or body weight.")
                 bullet("hand.raised", "Only people you both add. Block or report anyone.")
                 bullet("trash", "Delete your profile from Settings anytime.")
             }
 
-            Button {
+            BusyButton(isBusy: social.isBusy) {
                 focused = false
                 Task {
                     if await social.saveProfile(displayName: name) {
-                        await social.publish(ProgressSnapshot(
-                            tier: challenge.mode.rawValue,
-                            day: challenge.currentDayNumber,
-                            totalDays: challenge.totalDays,
-                            streak: challenge.currentStreak,
-                            todayFraction: challenge.entry(forDay: challenge.currentDayNumber)?.completionFraction ?? 0
-                        ))
+                        await social.publish(challenge.progressSnapshot)
                     }
                 }
             } label: {
-                if social.isBusy {
-                    ProgressView().tint(Theme.limeInk)
-                } else {
-                    Text("Turn on Friends")
-                }
+                Text("Turn on Friends")
             }
-            .buttonStyle(LimeButtonStyle())
-            .disabled(Sanitize.displayName(name).isEmpty || social.isBusy)
+            .disabled(Sanitize.displayName(name).isEmpty)
 
             Text("By turning on Friends you agree not to use an offensive name or harass anyone. You can block or report anyone who does.")
                 .font(.caption)
@@ -465,19 +447,14 @@ private struct AddFriendSheet: View {
                         .foregroundStyle(Theme.ink)
                 }
 
-                Button {
+                BusyButton(isBusy: social.isBusy) {
                     Task {
                         if await social.add(code: code) { dismiss() }
                     }
                 } label: {
-                    if social.isBusy {
-                        ProgressView().tint(Theme.limeInk)
-                    } else {
-                        Text("Send request")
-                    }
+                    Text("Send request")
                 }
-                .buttonStyle(LimeButtonStyle())
-                .disabled(Sanitize.normalizedCode(code) == nil || social.isBusy)
+                .disabled(Sanitize.normalizedCode(code) == nil)
 
                 Text("They'll see your request and your display name. You'll see each other's progress once they accept.")
                     .font(.caption)

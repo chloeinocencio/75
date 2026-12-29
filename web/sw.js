@@ -1,7 +1,7 @@
 /* Offline shell for 75. Bump CACHE on every deploy so clients pick up new files. */
 "use strict";
 
-const CACHE = "75-v4";
+const CACHE = "75-v5";
 const SHELL = [
   "./", "./index.html", "./app.css", "./app.js",
   "./manifest.webmanifest",
@@ -34,8 +34,11 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("./index.html", copy));
+          // Never keep an error page as the offline app.
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put("./index.html", copy));
+          }
           return res;
         })
         .catch(() => caches.match("./index.html"))

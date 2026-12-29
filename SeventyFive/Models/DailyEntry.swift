@@ -17,7 +17,6 @@ final class DailyEntry {
     var pagesRead: Int
     var readingMinutes: Int
     var meditationMinutes: Int
-    var notes: String
 
     var challenge: Challenge?
 
@@ -35,7 +34,6 @@ final class DailyEntry {
         self.pagesRead = 0
         self.readingMinutes = 0
         self.meditationMinutes = 0
-        self.notes = ""
     }
 
     func isComplete(_ task: TaskKind) -> Bool {

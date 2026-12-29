@@ -64,8 +64,11 @@ enum Sanitize {
     static func isAllowedName(_ name: String) -> Bool {
         let lowered = name.lowercased()
         let compact = lowered.filter { $0.isLetter }
-        let blocked = ["fuck", "shit", "cunt", "nigger", "nigga", "faggot", "retard", "whore", "slut", "rape", "kys", "killyourself"]
-        return !blocked.contains { compact.contains($0) }
+        let anywhere = ["fuck", "nigger", "nigga", "faggot", "killyourself"]
+        if anywhere.contains(where: { compact.contains($0) }) { return false }
+        // Whole words only: these sit inside real names (Yoshito, Draper).
+        let words: Set<String> = ["shit", "cunt", "retard", "whore", "slut", "rape", "rapist", "kys"]
+        return !lowered.split(whereSeparator: { !$0.isLetter }).contains { words.contains(String($0)) }
     }
 
     static func int(_ value: Any?, in range: ClosedRange<Int>) -> Int {

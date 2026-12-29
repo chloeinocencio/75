@@ -93,11 +93,7 @@ struct StoredPhotoView: View {
             }
         }
         .task(id: fileName) {
-            if let hit = ImageCache.shared.cached(fileName: fileName, maxPixelSize: size.pixels) {
-                image = hit
-            } else {
-                image = await ImageCache.shared.load(fileName: fileName, maxPixelSize: size.pixels)
-            }
+            image = await ImageCache.shared.load(fileName: fileName, maxPixelSize: size.pixels)
         }
     }
 }

@@ -36,7 +36,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root {
     --bg: #14130e;
     --surface: #1e1c16;
     --surface-2: #2a2720;
@@ -54,24 +54,6 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 14px 36px rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
-}
-:root[data-theme="dark"] {
-  --bg: #14130e;
-  --surface: #1e1c16;
-  --surface-2: #2a2720;
-  --fg: #f0ebe3;
-  --fg-dim: #a49c8f;
-  --fg-faint: #958d7f;   /* clears 4.5:1 on all three dark surfaces */
-  --line: #333028;
-  --accent: #dae644;
-  --accent-ink: #14130e;
-  --accent-text: #dae644;
-  --accent-soft: rgba(218, 230, 68, .15);
-  --accent-edge: transparent;
-  --warn-bg: #f0ebe3;
-  --warn-fg: #14130e;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 14px 36px rgba(0, 0, 0, .5);
-  color-scheme: dark;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -247,6 +229,7 @@ button { cursor: pointer; }
 .switch-row { display: flex; align-items: center; gap: 13px; }
 .switch-row .row-label { font-weight: 500; }
 .switch { flex: none; width: 46px; height: 28px; border: 0; border-radius: 99px; background: var(--line); position: relative; transition: background .18s; }
+.switch:disabled { opacity: .45; cursor: default; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .18s; }
 .switch[aria-checked="true"] { background: var(--accent); }
 .switch[aria-checked="true"]::after { background: var(--accent-ink); }
@@ -294,16 +277,6 @@ button { cursor: pointer; }
 .compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45); }
 .compare .tag { position: absolute; top: 10px; font-size: 10px; font-weight: 700; letter-spacing: .05em; background: rgba(8,12,14,.66); color: #fff; padding: 3px 7px; border-radius: 5px; }
 .compare .tag.l { left: 10px } .compare .tag.r { right: 10px }
-
-/* ---------------- friends ---------------- */
-.person { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
-.person:last-child { border-bottom: 0; }
-.avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 14px; }
-.person .who { flex: 1 1 auto; min-width: 0; }
-.person .who b { display: block; font-size: 14.5px; font-weight: 700; }
-.person .who span { font-size: 12.5px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
-.person .remove { flex: none; width: 30px; height: 30px; padding: 8px; border: 0; background: none; color: var(--fg-faint); border-radius: 50%; }
-.person .remove:hover { color: var(--fg); background: var(--line); }
 
 /* ---------------- camera ---------------- */
 .camera { position: fixed; inset: 0; z-index: 70; background: #000; overflow: hidden; }
@@ -390,9 +363,8 @@ button { cursor: pointer; }
 
 /* Dark theme: the same fields, dimmer, so they read as a glow rather than a wash. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .aura { opacity: calc(.16 + var(--glow, 0) * .44); }
+  :root .aura { opacity: calc(.16 + var(--glow, 0) * .44); }
 }
-:root[data-theme="dark"] .aura { opacity: calc(.16 + var(--glow, 0) * .44); }
 
 /* The day just closed. One short bloom, then back to the resting state. */
 body.celebrate .aura { animation: bloom 2.4s cubic-bezier(.22, 1, .36, 1); }

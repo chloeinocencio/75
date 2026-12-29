@@ -20,10 +20,7 @@ struct BeforeAfterCompareView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Picker("Pose", selection: $pose) {
-                        ForEach(PhotoPose.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    PosePicker(selection: $pose)
 
                     if photos.count < 2 {
                         ContentUnavailableView(
@@ -44,17 +41,11 @@ struct BeforeAfterCompareView: View {
                         if let beforeImage, let afterImage {
                             compareSlider(before: beforeImage, after: afterImage, photos: photos)
 
-                            Button {
+                            BusyButton(isBusy: isRendering) {
                                 renderShare(photos: photos)
                             } label: {
-                                if isRendering {
-                                    ProgressView().tint(Theme.limeInk)
-                                } else {
-                                    Label("Share this comparison", systemImage: "square.and.arrow.up")
-                                }
+                                Label("Share this comparison", systemImage: "square.and.arrow.up")
                             }
-                            .buttonStyle(LimeButtonStyle())
-                            .disabled(isRendering)
 
                             Text("Shared images include only these two photos. Nothing is uploaded unless you choose where to send it.")
                                 .font(.caption)

@@ -16,6 +16,9 @@ enum CameraPermission {
 final class CameraController: NSObject, ObservableObject {
     let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
+    /// Starts and stops run here in order. On a concurrent queue, closing the camera while it
+    /// was still starting could leave it running.
+    private let sessionQueue = DispatchQueue(label: "75.camera.session", qos: .userInitiated)
     private(set) var currentPosition: AVCaptureDevice.Position = .front
     @Published var permission: CameraPermission = .undetermined
     /// False on the Simulator and on any device without a usable camera. The UI offers the
@@ -76,16 +79,14 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     func start() {
-        guard !session.isRunning else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [session] in
-            session.startRunning()
+        sessionQueue.async { [session] in
+            if !session.isRunning { session.startRunning() }
         }
     }
 
     func stop() {
-        guard session.isRunning else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [session] in
-            session.stopRunning()
+        sessionQueue.async { [session] in
+            if session.isRunning { session.stopRunning() }
         }
     }
 

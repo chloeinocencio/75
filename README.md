@@ -101,8 +101,8 @@ nobody owns them, per-user goal overrides are a reasonable future addition.
 
 **Web:** everything is on the device — `localStorage` for the challenge, `IndexedDB`
 for photos. No account, no server-side storage, no analytics. Clearing site data
-erases it; Settings → Start over erases it deliberately. Friends on the web are a
-device-local list and the copy says so plainly.
+erases it; Settings → Start over erases it deliberately. There is no
+Friends feature on the web.
 
 **iOS:** the challenge and photos are on the device (SwiftData + protected files).
 **Friends** is the one optional exception, and is built on CloudKit:
@@ -166,8 +166,9 @@ Run on a real device to test the camera and Face ID.
 
 ### Automated build
 
-`.github/workflows/ios.yml` compiles the app on a GitHub Mac on every push, launches it in
-the Simulator and saves a screenshot. It doesn't sign or upload anything.
+`.github/workflows/ios.yml` compiles the app on a GitHub Mac on every push, runs `Tests/`
+(the challenge rules, and a tap-through as a new user) in the Simulator and saves
+screenshots. It doesn't sign or upload anything.
 
 ### Test on two real iPhones before submitting
 
